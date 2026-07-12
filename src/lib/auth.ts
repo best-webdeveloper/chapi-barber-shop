@@ -52,8 +52,14 @@ export async function isAdmin(): Promise<boolean> {
 
 /**
  * Verify the provided password matches the stored admin password.
+ * Priority: ADMIN_PASSWORD env var > DB setting > default "chapi2024".
  */
 export async function verifyPassword(password: string): Promise<boolean> {
+  // If ADMIN_PASSWORD env var is set, it takes priority (great for Vercel).
+  if (process.env.ADMIN_PASSWORD) {
+    return password === process.env.ADMIN_PASSWORD
+  }
+  // Otherwise check the DB setting (editable in admin panel).
   const setting = await db.setting.findUnique({ where: { key: 'adminPassword' } })
   const stored = setting?.value || 'chapi2024'
   return password === stored

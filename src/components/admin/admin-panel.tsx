@@ -176,6 +176,20 @@ export function AdminPanel({
     }
   }
 
+  // Keyboard shortcut: Ctrl+Shift+S (or Cmd+Shift+S on Mac) = download source
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'S' || e.key === 's')) {
+        e.preventDefault()
+        handleDownloadSource()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, downloadingSource])
+
   return (
     <AnimatePresence>
       {open && (
