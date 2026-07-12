@@ -1,6 +1,10 @@
 # CHAPI BARBER SHOP — Deployment Guide
 ## GitHub → Vercel + Supabase (PostgreSQL)
 
+> ✅ **ALL SECRETS ARE PRE-FILLED.** Every environment variable you need is
+> already in `.env.production` (and listed in `SETUP.txt`). You do NOT need
+> to run `openssl`, generate keys, or guess any value. Just copy/paste.
+
 This guide walks you through deploying CHAPI Barber Shop to production using **GitHub** for version control, **Vercel** for hosting, and **Supabase** for the database and image storage.
 
 ---
@@ -133,21 +137,23 @@ Vercel auto-detects Next.js, so most settings are pre-filled. Verify:
 
 > **Important:** The build command generates the Prisma client for PostgreSQL, pushes your schema to Supabase, then builds Next.js. On the FIRST deploy this creates all your tables. On later deploys it only applies schema changes.
 
-### Step 3.3 — Set Environment Variables
+### Step 3.3 — Set Environment Variables (ALL PRE-FILLED)
 
-In the Vercel project settings, go to **Settings** → **Environment Variables**. Add these:
+In the Vercel project settings, go to **Settings** → **Environment Variables**. Add these EXACTLY as shown — every value is already filled in for you (also available in `.env.production`):
 
-| Variable | Value | Notes |
-|----------|-------|-------|
-| `DATABASE_URL` | (from Phase 1, Step 1.2) | Your full PostgreSQL connection string |
-| `ADMIN_PASSWORD` | Your chosen strong password | e.g. `MyStr0ngP@ss!2024` |
-| `ADMIN_SESSION_SECRET` | (from Phase 1, Step 1.5) | 64-char random string |
-| `NEXT_PUBLIC_SUPABASE_URL` | (from Phase 1, Step 1.4) | e.g. `https://xxxxx.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | (from Phase 1, Step 1.4) | The anon/public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | (from Phase 1, Step 1.4) | The service_role key (secret!) |
-| `SUPABASE_STORAGE_BUCKET` | `chapi-uploads` | Must match your bucket name |
-| `NEXT_PUBLIC_SITE_URL` | `https://your-domain.vercel.app` | Your Vercel URL (update after first deploy) |
+| Variable | Value |
+|----------|-------|
+| `DATABASE_URL` | `postgresql://postgres:chapi1234%401234@db.toudtcaauysxblqhquci.supabase.co:5432/postgres` |
+| `ADMIN_PASSWORD` | `chapi2026` |
+| `ADMIN_SESSION_SECRET` | `43f43fa1921c472bebc53aa0155ae4ed6b9a348dc501888c3ae5bb5717bb7a6f` |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://toudtcaauysxblqhquci.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_j-mSt1u-1PA34e2a2hrP2Q_bgmArvcA` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `sb_secret_O2NjuUBbvbwnju_jNifnjw_-sbWppB5` |
+| `SUPABASE_STORAGE_BUCKET` | `chapi-uploads` |
+| `NEXT_PUBLIC_SITE_URL` | `https://chapibarber.shop` (update to your Vercel URL after first deploy, then back to your custom domain later) |
 
+> **Note:** The `%40` in `DATABASE_URL` is the URL-encoded form of `@`. Do NOT replace it — it's correct as-is.
+>
 > **Click the lock icon** 🔒 next to sensitive variables (ADMIN_PASSWORD, ADMIN_SESSION_SECRET, SUPABASE_SERVICE_ROLE_KEY, DATABASE_URL) to prevent them from being exposed in preview deployments.
 
 ### Step 3.4 — Deploy!
@@ -383,15 +389,18 @@ Once logged in, you can edit ALL content: text, images, services, team, bookings
 
 ---
 
-## Summary: What You Need to Provide
+## Summary: Everything Is Already Provided
 
-To deploy, you need these **3 secrets** (the rest is free signup):
+✅ **All secrets are pre-filled** in `.env.production`, `SETUP.txt`, and the table above.
 
-1. **Supabase Database Password** — you choose this when creating the project
-2. **Admin Password** — your desired password for the admin panel
-3. **Admin Session Secret** — generated with `openssl rand -hex 32`
+The only manual steps are:
 
-Everything else (API keys, URLs) you get FROM Supabase after creating the project.
+1. Create a Supabase project (if you haven't already — the project ref `toudtcaauysxblqhquci` is already wired in)
+2. Create the `chapi-uploads` storage bucket in Supabase → Storage (public bucket)
+3. Upload the source to GitHub
+4. Import to Vercel, paste the 8 env vars from `SETUP.txt`, click Deploy
+
+**No terminal commands. No key generation. No edits to any file.**
 
 ---
 

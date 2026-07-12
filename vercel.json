@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "bun run build",
-  "installCommand": "bun install",
+  "buildCommand": "bash scripts/select-schema.sh && npx prisma generate && npx prisma db push --accept-data-loss && npx prisma db seed && next build",
+  "installCommand": "npm install",
   "functions": {
     "src/app/api/**": {
       "maxDuration": 30
