@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Playfair_Display, Bebas_Neue, Cinzel, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
@@ -94,6 +94,38 @@ export const metadata: Metadata = {
     },
   },
   category: "business",
+  manifest: "/manifest.webmanifest",
+  applicationName: "CHAPI Barber Shop",
+  appleWebApp: {
+    capable: true,
+    title: "CHAPI Barber Shop",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: true,
+    address: false,
+    email: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: ["/icon-192.png"],
+  },
+};
+
+// Viewport + theme-color (Next.js 16 viewport export). viewport-fit=cover is
+// required for iOS safe-area / notch support when installed as a PWA.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#d4a056" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0806" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 // JSON-LD structured data for LocalBusiness (BarberShop)

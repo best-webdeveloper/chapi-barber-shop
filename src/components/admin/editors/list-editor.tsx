@@ -189,20 +189,16 @@ export function ListEditor<T extends { id: string; order: number }>({
                   </p>
                 </div>
 
-                <div className="flex gap-1">
+                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                   <button
                     onClick={() => startEdit(item)}
                     className="h-8 w-8 rounded-lg bg-white/5 hover:bg-bronze/20 flex items-center justify-center text-stone-400 hover:text-bronze transition-colors"
-                    aria-label={`Edit ${itemName}`}
-                    title="Edit"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => handleDelete(item.id)}
                     className="h-8 w-8 rounded-lg bg-white/5 hover:bg-red-500/20 flex items-center justify-center text-stone-400 hover:text-red-400 transition-colors"
-                    aria-label={`Delete ${itemName}`}
-                    title="Delete"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

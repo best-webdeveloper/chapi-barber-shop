@@ -1,0 +1,51 @@
+{
+  "name": "CHAPI Barber Shop — Premium Barbershop in Hawassa",
+  "short_name": "CHAPI",
+  "description": "Hawassa's most loved barbershop. Premium cuts, iconic style, and an experience that's always fun, always happy. VIP, normal & child sections. From 200 birr.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#0a0806",
+  "theme_color": "#d4a056",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["lifestyle", "beauty", "business"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Book a Cut",
+      "short_name": "Book",
+      "description": "Book your appointment at CHAPI",
+      "url": "/?action=book",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

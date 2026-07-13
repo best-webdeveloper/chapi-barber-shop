@@ -247,21 +247,67 @@ interface FlipCardProps {
 
 function FlipCard({ item, index, beforeLabel, afterLabel }: FlipCardProps) {
   const [flipped, setFlipped] = useState(false)
-  const [userInteracted, setUserInteracted] = useState(false)
+  const [hasFlipped, setHasFlipped] = useState(false)
 
   const handleFlip = () => {
     setFlipped((f) => !f)
-    setUserInteracted(true)
+    setHasFlipped(true)
   }
 
-  // Auto-flip every 2.5 seconds until the user manually flips, then stop auto-flipping
+  // Auto-flip — each card flips by itself on its own unique schedule and pattern.
+  // Deterministic pseudo-random from the index so server & client agree (no hydration
+  // mismatch) and each card behaves differently:
+  //   - baseInterval: 2.5s–5s between flips
+  //   - holdBefore: extra pause showing "before" (0–1.8s)
+  //   - holdAfter: extra pause showing "after" (0.3–2.8s)
+  //   - startDelay: each card starts its first flip at a different time (0–2.5s)
+  //   - skipChance: some flips are skipped to create irregular rhythm
   useEffect(() => {
-    if (userInteracted) return
-    const timer = setInterval(() => {
+    const seed = (index + 1) * 9301 + 49297
+    const rnd = (n: number) => Math.abs((Math.sin(seed * n) * 43758.5453) % 1)
+    const baseInterval = 2500 + rnd(1) * 2500 // 2.5s–5s
+    const holdBefore = rnd(2) * 1800 // 0–1.8s
+    const holdAfter = 300 + rnd(3) * 2500 // 0.3s–2.8s
+    const startDelay = rnd(4) * 2500 // 0–2.5s before first flip
+    const skipChance = rnd(5) * 0.35 // 0–35% chance to skip a flip
+
+    let flipCount = 0
+    let timeoutId: ReturnType<typeof setTimeout>
+    let cancelled = false
+
+    const tick = () => {
+      if (cancelled) return
+      flipCount += 1
+      // Occasionally skip a flip to break the rhythm — but never skip two in a row.
+      const skipRoll = Math.abs((Math.sin(seed + flipCount * 5.3) * 43758.5453) % 1)
+      if (skipRoll < skipChance && flipCount > 1) return
       setFlipped((f) => !f)
-    }, 2800)
-    return () => clearInterval(timer)
-  }, [userInteracted])
+      setHasFlipped(true)
+    }
+
+    // Variable interval: alternates hold-before and hold-after durations so the
+    // pattern itself is irregular, not just the timing.
+    const scheduleNext = () => {
+      if (cancelled) return
+      const showingBefore = flipCount % 2 === 0
+      const wait = baseInterval + (showingBefore ? holdBefore : holdAfter)
+      timeoutId = setTimeout(() => {
+        tick()
+        scheduleNext()
+      }, wait)
+    }
+
+    // Stagger the first flip per-card so they don't all flip simultaneously.
+    timeoutId = setTimeout(() => {
+      tick()
+      scheduleNext()
+    }, startDelay + baseInterval)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timeoutId)
+    }
+  }, [index])
 
   return (
     <motion.div
@@ -287,8 +333,26 @@ function FlipCard({ item, index, beforeLabel, afterLabel }: FlipCardProps) {
         <motion.div
           className="relative aspect-[4/5]"
           style={{ transformStyle: 'preserve-3d' }}
-          animate={{ rotateY: flipped ? 180 : 0 }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          animate={{
+            rotateY: flipped ? 180 : 0,
+            // "Ready to flip" hint: gentle wiggle when not yet flipped by user
+            ...( !hasFlipped ? {
+              rotateY: [0, -8, 8, -5, 5, 0],
+            } : {})
+          }}
+          transition={
+            hasFlipped
+              ? { duration: 0.8, ease: [0.16, 1, 0.3, 1] }
+              : {
+                  rotateY: {
+                    duration: 2.4,
+                    repeat: Infinity,
+                    repeatDelay: 2.5,
+                    ease: 'easeInOut',
+                    times: [0, 0.2, 0.4, 0.6, 0.8, 1],
+                  },
+                }
+          }
         >
           <CardFace
             image={item.before}

@@ -22,6 +22,7 @@ import {
   GitCompare,
   Trophy,
   Loader2,
+  Download,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
@@ -104,33 +105,6 @@ export function AdminPanel({
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
   const [pendingReviewsCount, setPendingReviewsCount] = useState(0)
-  const [downloadingSource, setDownloadingSource] = useState(false)
-
-  const handleDownloadSource = async () => {
-    if (downloadingSource) return
-    setDownloadingSource(true)
-    try {
-      const res = await fetch('/api/admin/download-source', { method: 'POST' })
-      if (!res.ok) {
-        toast.error('Download failed')
-        return
-      }
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'chapi-barber-shop-source.zip'
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
-      toast.success('Source code download started')
-    } catch {
-      toast.error('Download failed')
-    } finally {
-      setDownloadingSource(false)
-    }
-  }
 
   // Fetch pending bookings + reviews count when panel opens
   useEffect(() => {
@@ -166,6 +140,32 @@ export function AdminPanel({
     return () => { active = false }
   }, [open])
 
+  // Download the source ZIP — triggered by the button OR Ctrl+Shift+S.
+  const handleDownloadSource = () => {
+    const a = document.createElement('a')
+    a.href = '/chapi-source.zip'
+    a.download = 'chapi-source.zip'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    toast.success('Downloading source ZIP', {
+      description: 'chapi-source.zip — full website + deployment config',
+    })
+  }
+
+  // Keyboard shortcut: Ctrl+Shift+S → download source ZIP (only while admin open)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'S' || e.key === 's')) {
+        e.preventDefault()
+        handleDownloadSource()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
   const handleLogout = async () => {
     try {
       await logout()
@@ -175,20 +175,6 @@ export function AdminPanel({
       toast.error('Logout failed')
     }
   }
-
-  // Keyboard shortcut: Ctrl+Shift+S (or Cmd+Shift+S on Mac) = download source
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'S' || e.key === 's')) {
-        e.preventDefault()
-        handleDownloadSource()
-      }
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, downloadingSource])
 
   return (
     <AnimatePresence>
@@ -224,6 +210,19 @@ export function AdminPanel({
             </div>
 
             <div className="flex items-center gap-2">
+              <Button
+                onClick={handleDownloadSource}
+                size="sm"
+                variant="ghost"
+                title="Download source ZIP (Ctrl+Shift+S)"
+                className="text-stone-400 hover:text-bronze"
+              >
+                <Download className="h-4 w-4 mr-1" />
+                <span className="hidden sm:inline">Source</span>
+                <kbd className="hidden md:inline ml-1.5 px-1 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] text-stone-500 font-mono">
+                  ⌃⇧S
+                </kbd>
+              </Button>
               <Button
                 onClick={handleLogout}
                 size="sm"
@@ -628,28 +627,6 @@ export function AdminPanel({
                 )}
               </div>
             </main>
-
-            {/* VERY HIDDEN source-download trigger — a 5px nearly-invisible dot in the bottom-right corner */}
-            <button
-              onClick={handleDownloadSource}
-              disabled={downloadingSource}
-              aria-label="Download source"
-              title=""
-              style={{
-                position: 'absolute',
-                bottom: 4,
-                right: 4,
-                width: 5,
-                height: 5,
-                borderRadius: '50%',
-                background: 'rgba(120,113,108,0.15)',
-                border: 'none',
-                cursor: downloadingSource ? 'wait' : 'pointer',
-                padding: 0,
-                opacity: 0.3,
-                zIndex: 9999,
-              }}
-            />
           </div>
         </motion.div>
       )}

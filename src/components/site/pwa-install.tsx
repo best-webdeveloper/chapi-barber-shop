@@ -56,11 +56,22 @@ export function PWAInstall({
       (ua.includes('Mac') && 'ontouchend' in document)
     setIsIOS(ios)
 
+    // Robust standalone detection across all browsers (iOS Safari, Chrome Android, Edge desktop)
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      window.matchMedia('(display-mode: minimal-ui)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone ===
         true
     setIsInstalled(standalone)
+
+    // Register the service worker — required for installability on most browsers.
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // SW registration failure is non-fatal; the install button still works
+        // via beforeinstallprompt on browsers that don't require a SW.
+      })
+    }
 
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault()
@@ -80,7 +91,7 @@ export function PWAInstall({
     window.addEventListener('beforeinstallprompt', handleBeforeInstall)
     window.addEventListener('appinstalled', handleInstalled)
 
-    // Listen for display-mode changes
+    // Listen for display-mode changes (covers all install surfaces)
     const mq = window.matchMedia('(display-mode: standalone)')
     const handleDisplayChange = (ev: MediaQueryListEvent) => {
       setIsInstalled(ev.matches)
