@@ -1,10 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "prisma generate && (prisma db push --schema=prisma/schema.postgres.prisma && npx tsx prisma/seed.ts) || echo 'db-seed-skipped' && next build",
-  "installCommand": "bun install",
+  "buildCommand": "bash scripts/select-schema.sh && npx prisma generate && npx prisma db push --accept-data-loss && npx prisma db seed && next build",
+  "installCommand": "npm install",
   "functions": {
-    "src/app/api/**/route.ts": {
+    "src/app/api/**": {
       "maxDuration": 30
     }
   }
