@@ -1,52 +1,41 @@
 // PostgreSQL schema for Vercel + Supabase deployment.
-// On Vercel, set DATABASE_URL to your Supabase connection string and run:
-//   prisma db push --schema=prisma/schema.postgres.prisma
-// This file mirrors prisma/schema.prisma (SQLite) — same models, postgres provider.
+// This is an EXACT mirror of prisma/schema.prisma (SQLite) — same models, same fields,
+// same defaults, same nullability. Only the provider differs.
+// On Vercel, set DATABASE_URL to your Supabase direct connection (port 5432) and the
+// build will run: prisma generate + prisma db push using THIS schema.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // Key-value settings for all editable text content on the site.
+// This holds hero text, section titles, contact info, pricing notes, etc.
 model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
 }
 
-model Service {
-  id          String   @id @default(cuid())
-  name        String
-  description String
-  priceFrom   Int
-  priceTo     Int?
-  icon        String?
-  featured    Boolean  @default(false)
-  order       Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+// Owner / barber information
+model Owner {
+  id        String   @id @default(cuid())
+  name      String
+  title     String
+  bio       String
+  image     String
+  tiktok    String?
+  instagram String?
+  phone     String?
+  updatedAt DateTime @updatedAt
 }
 
-model Barber {
-  id           String   @id @default(cuid())
-  name         String
-  role         String
-  bio          String?
-  image        String
-  specialties  String?
-  experience   String?
-  instagram    String?
-  featured     Boolean  @default(false)
-  order        Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-}
-
+// Gallery of work pictures
 model GalleryImage {
   id        String   @id @default(cuid())
   url       String
@@ -57,17 +46,7 @@ model GalleryImage {
   updatedAt DateTime @updatedAt
 }
 
-model Transformation {
-  id        String   @id @default(cuid())
-  before    String
-  after     String
-  label     String
-  order     Int      @default(0)
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
+// Celebrity clients
 model Celebrity {
   id        String   @id @default(cuid())
   name      String
@@ -78,16 +57,43 @@ model Celebrity {
   updatedAt DateTime @updatedAt
 }
 
+// Video links (TikTok / other)
 model Video {
   id        String   @id @default(cuid())
   url       String
-  platform  String?
+  platform  String   @default("tiktok")
   caption   String?
   order     Int      @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
+// Services / pricing tiers
+model Service {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  priceFrom   Int
+  priceTo     Int
+  icon        String?
+  featured    Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Amenities / features (pools, games, etc.)
+model Amenity {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  icon        String?
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Testimonials / reviews
 model Testimonial {
   id        String   @id @default(cuid())
   name      String
@@ -99,16 +105,59 @@ model Testimonial {
   updatedAt DateTime @updatedAt
 }
 
-model Amenity {
+// Opening hours
+model OpeningHour {
+  id        String   @id @default(cuid())
+  day       String
+  open      String
+  close     String
+  closed    Boolean  @default(false)
+  order     Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+// Frequently asked questions
+model FAQ {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Booking requests submitted via the site form
+model Booking {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  service   String
+  barber    String?
+  date      String?
+  time      String?
+  notes     String?
+  status    String   @default("pending") // pending | confirmed | completed | cancelled
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Barbers / team members
+model Barber {
   id          String   @id @default(cuid())
-  title       String
-  description String
-  icon        String?
+  name        String
+  role        String
+  bio         String?
+  image       String
+  specialties String?
+  experience  String?
+  instagram   String?
+  featured    Boolean  @default(false)
   order       Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
 
+// Special offers / promotions
 model Offer {
   id          String   @id @default(cuid())
   title       String
@@ -121,70 +170,39 @@ model Offer {
   updatedAt   DateTime @updatedAt
 }
 
-model Achievement {
-  id          String   @id @default(cuid())
-  title       String
-  value       String
-  description String?
-  icon        String?
-  color       String?
-  order       Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model Owner {
-  id        String   @id @default(cuid())
-  name      String
-  title     String?
-  bio       String?
-  image     String?
-  tiktok    String?
-  instagram String?
-  phone     String?
-  updatedAt DateTime @updatedAt
-}
-
-model OpeningHour {
-  id        String   @id @default(cuid())
-  day       String
-  open      String?
-  close     String?
-  closed    Boolean  @default(false)
-  order     Int      @default(0)
-  updatedAt DateTime @updatedAt
-}
-
-model FAQ {
-  id        String   @id @default(cuid())
-  question  String
-  answer    String
-  order     Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Booking {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String
-  service   String
-  barber    String?
-  date      String
-  time      String
-  notes     String?
-  status    String   @default("pending")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
+// Public-submitted reviews awaiting moderation
 model ReviewSubmission {
   id        String   @id @default(cuid())
   name      String
   role      String?
   content   String
   rating    Int      @default(5)
-  approved  Boolean  @default(false)
+  status    String   @default("pending") // pending | approved | rejected
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Before & After transformation pairs (editable in admin)
+model Transformation {
+  id        String   @id @default(cuid())
+  before    String
+  after     String
+  label     String
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Achievements / awards (editable in admin, 3D flip cards on site)
+model Achievement {
+  id          String   @id @default(cuid())
+  title       String
+  value       String
+  description String
+  icon        String   @default("award")
+  color       String   @default("bronze")
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

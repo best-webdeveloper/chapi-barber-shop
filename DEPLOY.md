@@ -83,12 +83,35 @@ Update the `NEXTAUTH_URL` env var to match.
 
 ## Troubleshooting
 
-### P1001: Can't reach database server
-You're using port **6543** (pooler) with a direct hostname. Switch to:
-- Port **5432** with the **direct** hostname `db.YOUR_REF.supabase.co`, OR
-- Port **6543** with the **Session Pooler** hostname `aws-0-REGION.pooler.supabase.com`
+### "the URL must start with the protocol `file:`"
+The Prisma Client was generated from the SQLite schema instead of the PostgreSQL schema.
+This is fixed in the latest `vercel.json` — the build now runs:
+`prisma generate --schema=prisma/schema.postgres.prisma`
+Make sure your `vercel.json` contains this line (re-download the ZIP if unsure).
+**Do NOT remove or change the build command in Vercel settings** — it must stay as-is.
 
-Also: if your Supabase password contains `@`, encode it as `%40` in `DATABASE_URL`.
+### EMAXCONNSESSION: max clients reached in session mode (pool_size: 15)
+You're using the **Session Pooler** (port 6543). Switch `DATABASE_URL` to the **direct
+connection** (port **5432**):
+```
+postgresql://postgres:PASSWORD@db.YOUR_REF.supabase.co:5432/postgres
+```
+The Session Pooler's 15-connection limit is too small for Prisma on serverless.
+The direct connection (port 5432) allows up to 60 connections — plenty for a barber shop.
+
+Alternatively, use the **Transaction Pooler** (port 6543 on the pooler hostname) with
+`?pgbouncer=true&connection_limit=1` appended, plus `DIRECT_URL` for migrations.
+But the direct connection on port 5432 is simplest and recommended.
+
+### P1001: Can't reach database server
+Double-check your `DATABASE_URL`:
+- Use port **5432** with the **direct** hostname `db.YOUR_REF.supabase.co`
+- If your Supabase password contains `@`, encode it as `%40`
+
+### "Unknown argument `status`" on reviews
+This was a schema mismatch (fixed in the latest ZIP). The Postgres schema now exactly
+mirrors the SQLite schema, including the `status` field on `ReviewSubmission`.
+Re-download the ZIP and redeploy.
 
 ### Build succeeded but site shows "Loading…" forever
 The DB seed may have been skipped. Visit `https://YOUR-URL/api/setup` in your browser
@@ -96,7 +119,9 @@ The DB seed may have been skipped. Visit `https://YOUR-URL/api/setup` in your br
 
 ### Admin panel won't open
 Make sure `ADMIN_USERNAME` and `ADMIN_PASSWORD` env vars are set in Vercel.
-Default: `admin` / `chapi1234@1234`.
+Default: `admin` / `chapi1234@1234`. The admin password is stored in the database
+under the `adminPassword` setting (default `chapi2024` — change it from the admin
+panel's Settings tab after first login).
 
 ---
 
