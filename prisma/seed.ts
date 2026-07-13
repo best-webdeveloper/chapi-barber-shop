@@ -134,16 +134,7 @@ const owner = {
 }
 
 async function main() {
-  console.log('Checking database...')
-
-  // Check if database is already seeded (has settings)
-  const existingSettings = await db.setting.count()
-  if (existingSettings > 0) {
-    console.log(`✓ Database already has ${existingSettings} settings — skipping seed (preserving existing data)`)
-    return
-  }
-
-  console.log('Database is empty — seeding initial content...')
+  console.log('Seeding database...')
 
   // Settings
   for (const s of settings) {
