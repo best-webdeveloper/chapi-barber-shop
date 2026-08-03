@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Trash2, Save, X, Pencil, GripVertical, Loader2 } from 'lucide-react'
+import { Plus, Trash2, Save, X, Pencil, GripVertical, Loader2, ImageOff, Video as VideoIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -17,6 +17,41 @@ export interface Field {
   type: 'text' | 'textarea' | 'number' | 'checkbox' | 'url' | 'image'
   placeholder?: string
   full?: boolean
+}
+
+/**
+ * Returns true when a string value looks like a displayable image
+ * (relative path like /uploads/x.png, /gallery/y.png, or an http(s) URL
+ * ending in an image extension, or a known blob URL).
+ */
+function looksLikeImage(value: unknown): boolean {
+  if (typeof value !== 'string' || !value) return false
+  if (value.startsWith('/')) return true // local served image
+  if (/^https?:\/\//i.test(value)) {
+    return /\.(jpe?g|png|webp|gif|avif|bmp|svg)(\?|$)/i.test(value) || value.includes('blob.vercel')
+  }
+  return false
+}
+
+/**
+ * Find the best preview image for a list item. Checks common image-bearing
+ * field names in priority order: image > thumbnail > before > after > url
+ * (only when url looks like an image, e.g. gallery entries).
+ */
+function findPreviewImage(item: Record<string, unknown>): string | null {
+  const candidates = ['image', 'thumbnail', 'before', 'after', 'url']
+  for (const key of candidates) {
+    if (key in item) {
+      const v = item[key]
+      if (looksLikeImage(v)) return v as string
+    }
+  }
+  return null
+}
+
+/** True when the item is a video row (has a `url` + `platform` but no image). */
+function isVideoItem(item: Record<string, unknown>): boolean {
+  return 'platform' in item && 'url' in item && !looksLikeImage(item.url)
 }
 
 interface ListEditorProps<T extends { id: string; order: number }> {
@@ -156,21 +191,41 @@ export function ListEditor<T extends { id: string; order: number }>({
               <div className="group flex items-center gap-3 rounded-xl bg-white/5 border border-white/10 p-4 hover:border-bronze/30 transition-colors">
                 <GripVertical className="h-4 w-4 text-stone-600 shrink-0" />
 
-                {/* Preview image if available */}
-                {'image' in item && typeof item.image === 'string' && (
-                  <div className="h-12 w-12 rounded-lg overflow-hidden bg-charcoal shrink-0">
-                    <img
-                      src={item.image as string}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                )}
-                {'url' in item && typeof item.url === 'string' && !('image' in item) && (
-                  <div className="h-12 w-12 rounded-lg overflow-hidden bg-charcoal shrink-0 flex items-center justify-center">
-                    <span className="text-[8px] text-stone-500">URL</span>
-                  </div>
-                )}
+                {/* Smart preview thumbnail — shows the actual image for any
+                    item that has one (image / thumbnail / before / after / a
+                    gallery url that is an image), so you can see what each row
+                    contains without opening the editor. */}
+                {(() => {
+                  const record = item as unknown as Record<string, unknown>
+                  const preview = findPreviewImage(record)
+                  if (preview) {
+                    return (
+                      <div className="h-12 w-12 rounded-lg overflow-hidden bg-charcoal shrink-0 border border-white/10">
+                        <img
+                          src={preview}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            // Hide broken images gracefully
+                            ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                          }}
+                        />
+                      </div>
+                    )
+                  }
+                  if (isVideoItem(record)) {
+                    return (
+                      <div className="h-12 w-12 rounded-lg overflow-hidden bg-charcoal shrink-0 border border-white/10 flex items-center justify-center">
+                        <VideoIcon className="h-5 w-5 text-bronze/70" />
+                      </div>
+                    )
+                  }
+                  return (
+                    <div className="h-12 w-12 rounded-lg overflow-hidden bg-charcoal shrink-0 border border-white/10 flex items-center justify-center">
+                      <ImageOff className="h-5 w-5 text-stone-600" />
+                    </div>
+                  )
+                })()}
 
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-stone-100 truncate">
@@ -189,18 +244,25 @@ export function ListEditor<T extends { id: string; order: number }>({
                   </p>
                 </div>
 
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                {/* Action buttons — always visible (no hover-only opacity)
+                    so they're usable on touch devices where hover doesn't
+                    exist. The hover state still gives a nice colour lift. */}
+                <div className="flex gap-1">
                   <button
                     onClick={() => startEdit(item)}
-                    className="h-8 w-8 rounded-lg bg-white/5 hover:bg-bronze/20 flex items-center justify-center text-stone-400 hover:text-bronze transition-colors"
+                    title="Edit details"
+                    aria-label={`Edit ${itemName.toLowerCase()}`}
+                    className="h-9 w-9 rounded-lg bg-bronze/15 border border-bronze/25 hover:bg-bronze/25 flex items-center justify-center text-bronze transition-colors"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => handleDelete(item.id)}
-                    className="h-8 w-8 rounded-lg bg-white/5 hover:bg-red-500/20 flex items-center justify-center text-stone-400 hover:text-red-400 transition-colors"
+                    title="Delete"
+                    aria-label={`Delete ${itemName.toLowerCase()}`}
+                    className="h-9 w-9 rounded-lg bg-white/5 border border-white/10 hover:bg-red-500/20 hover:border-red-500/30 flex items-center justify-center text-stone-400 hover:text-red-400 transition-colors"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>

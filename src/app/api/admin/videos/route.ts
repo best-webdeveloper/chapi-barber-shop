@@ -18,6 +18,7 @@ export async function POST(request: Request) {
         url: String(data.url ?? ''),
         platform: String(data.platform ?? 'tiktok'),
         caption: data.caption ? String(data.caption) : null,
+        thumbnail: data.thumbnail ? String(data.thumbnail) : null,
         order: Number(data.order ?? 0),
       },
     })
@@ -40,6 +41,7 @@ export async function PUT(request: Request) {
         url: data.url !== undefined ? String(data.url) : undefined,
         platform: data.platform !== undefined ? String(data.platform) : undefined,
         caption: data.caption !== undefined ? (data.caption ? String(data.caption) : null) : undefined,
+        thumbnail: data.thumbnail !== undefined ? (data.thumbnail ? String(data.thumbnail) : null) : undefined,
         order: data.order !== undefined ? Number(data.order) : undefined,
       },
     })

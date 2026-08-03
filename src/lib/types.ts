@@ -34,6 +34,7 @@ export interface Video {
   url: string
   platform: string
   caption: string | null
+  thumbnail: string | null
   order: number
 }
 

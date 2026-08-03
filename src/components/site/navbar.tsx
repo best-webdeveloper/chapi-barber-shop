@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, X, Phone, Scissors } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/hooks/use-language'
+import { cn } from '@/lib/utils'
 
 interface NavbarProps {
   logo: string
@@ -19,6 +20,7 @@ export function Navbar({ logo, secondLogo, siteName, siteSubtitle, phone, onBook
   const { t } = useLanguage()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [activeSection, setActiveSection] = useState<string>('')
 
   const navLinks = useMemo(() => [
     { label: t.nav.home, href: '#home' },
@@ -37,6 +39,36 @@ export function Navbar({ logo, secondLogo, siteName, siteSubtitle, phone, onBook
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  // Scroll-spy: highlight the nav link for the section currently in view.
+  // Uses IntersectionObserver on each section element — efficient, no scroll
+  // listeners. Picks the section whose centre is closest to the viewport top.
+  useEffect(() => {
+    const sections = navLinks
+      .map((l) => document.querySelector(l.href))
+      .filter((el): el is Element => !!el)
+    if (!sections.length) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        // Choose the entry with the largest intersection ratio that is intersecting
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
+        if (visible[0]) {
+          setActiveSection(`#${visible[0].target.id}`)
+        }
+      },
+      {
+        // Trigger when a section's top crosses ~40% of the viewport height,
+        // so the active link updates as you scroll past each section.
+        rootMargin: '-40% 0px -50% 0px',
+        threshold: [0, 0.1, 0.3, 0.6],
+      }
+    )
+    sections.forEach((s) => observer.observe(s))
+    return () => observer.disconnect()
+  }, [navLinks])
 
   const handleNav = (href: string) => {
     setMobileOpen(false)
@@ -107,15 +139,30 @@ export function Navbar({ logo, secondLogo, siteName, siteSubtitle, phone, onBook
 
             {/* Desktop nav — hidden on mobile/tablet */}
             <nav className="hidden lg:flex items-center gap-7">
-              {navLinks.map((link) => (
-                <button
-                  key={link.href}
-                  onClick={() => handleNav(link.href)}
-                  className="link-underline text-sm font-medium text-stone-300 hover:text-bronze transition-colors tracking-wide"
-                >
-                  {link.label}
-                </button>
-              ))}
+              {navLinks.map((link) => {
+                const isActive = activeSection === link.href
+                return (
+                  <button
+                    key={link.href}
+                    onClick={() => handleNav(link.href)}
+                    className={cn(
+                      'relative text-sm font-medium transition-colors tracking-wide group',
+                      isActive
+                        ? 'text-bronze'
+                        : 'text-stone-300 hover:text-bronze'
+                    )}
+                  >
+                    {link.label}
+                    {/* Active underline indicator */}
+                    <span
+                      className={cn(
+                        'absolute -bottom-1.5 left-0 h-0.5 rounded-full bg-gradient-to-r from-bronze to-bronze-light transition-all duration-300',
+                        isActive ? 'w-full opacity-100' : 'w-0 opacity-0 group-hover:w-full group-hover:opacity-60'
+                      )}
+                    />
+                  </button>
+                )
+              })}
             </nav>
 
             {/* Right side: phone (desktop), Book Now, hamburger */}
@@ -166,18 +213,32 @@ export function Navbar({ logo, secondLogo, siteName, siteSubtitle, phone, onBook
               transition={{ type: 'spring', damping: 28, stiffness: 220 }}
               className="absolute right-0 top-0 h-full w-[78%] max-w-xs bg-charcoal-deep border-l border-bronze/20 p-6 pt-20 flex flex-col gap-1"
             >
-              {navLinks.map((link, i) => (
-                <motion.button
-                  key={link.href}
-                  initial={{ opacity: 0, x: 30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.1 + i * 0.05 }}
-                  onClick={() => handleNav(link.href)}
-                  className="text-left py-3.5 px-3 text-base font-display text-stone-200 hover:text-bronze hover:bg-white/5 rounded-xl transition-all border-b border-white/5"
-                >
-                  {link.label}
-                </motion.button>
-              ))}
+              {navLinks.map((link, i) => {
+                const isActive = activeSection === link.href
+                return (
+                  <motion.button
+                    key={link.href}
+                    initial={{ opacity: 0, x: 30 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.1 + i * 0.05 }}
+                    onClick={() => handleNav(link.href)}
+                    className={cn(
+                      'text-left py-3.5 px-3 text-base font-display rounded-xl transition-all border-b border-white/5 flex items-center gap-2',
+                      isActive
+                        ? 'text-bronze bg-bronze/10'
+                        : 'text-stone-200 hover:text-bronze hover:bg-white/5'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'h-1.5 w-1.5 rounded-full transition-all',
+                        isActive ? 'bg-bronze' : 'bg-transparent'
+                      )}
+                    />
+                    {link.label}
+                  </motion.button>
+                )
+              })}
               <a
                 href={`tel:${phone}`}
                 className="flex items-center gap-2 py-3.5 px-3 text-stone-300 hover:text-bronze transition-colors"

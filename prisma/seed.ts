@@ -34,11 +34,134 @@ const celebrities = [
 ]
 
 const videos = [
-  { url: 'https://vm.tiktok.com/ZSCwwfsuE/', platform: 'tiktok', caption: 'Behind the chair', order: 1 },
-  { url: 'https://vm.tiktok.com/ZSCwwURRc/', platform: 'tiktok', caption: 'Fresh transformation', order: 2 },
-  { url: 'https://vm.tiktok.com/ZSCwwUcSe/', platform: 'tiktok', caption: 'Signature work', order: 3 },
-  { url: 'https://vm.tiktok.com/ZSCwweUsx/', platform: 'tiktok', caption: 'In the moment', order: 4 },
-  { url: 'https://vm.tiktok.com/ZSCwwMgKf/', platform: 'tiktok', caption: 'The craft', order: 5 },
+  { url: 'https://vm.tiktok.com/ZSCwwfsuE/', platform: 'tiktok', caption: 'Behind the chair', thumbnail: null, order: 1 },
+  { url: 'https://vm.tiktok.com/ZSCwwURRc/', platform: 'tiktok', caption: 'Fresh transformation', thumbnail: null, order: 2 },
+  { url: 'https://vm.tiktok.com/ZSCwwUcSe/', platform: 'tiktok', caption: 'Signature work', thumbnail: null, order: 3 },
+  { url: 'https://vm.tiktok.com/ZSCwweUsx/', platform: 'tiktok', caption: 'In the moment', thumbnail: null, order: 4 },
+  { url: 'https://vm.tiktok.com/ZSCwwMgKf/', platform: 'tiktok', caption: 'The craft', thumbnail: null, order: 5 },
+]
+
+// Crew / barbers — example team using generated portraits + the owner photo.
+// The Team section auto-creates additional orbit rings as more members are added,
+// so this scales cleanly from a handful to 25+ without crowding.
+const barbers = [
+  {
+    name: 'Chapi',
+    role: 'Master Barber & Founder',
+    bio: 'The heart and hands behind Chapi Barber Shop. With years of mastery and an eye for precision, every cut is a signature.',
+    image: '/owner/chapi-owner.webp',
+    specialties: 'Classic Cuts · Fades · Beard Design',
+    experience: '10+ years',
+    instagram: 'https://www.instagram.com/chapi_lv',
+    featured: true,
+    order: 1,
+  },
+  {
+    name: 'Dawit',
+    role: 'Senior Barber',
+    bio: 'A fade specialist who turns clippers into a paintbrush. Known for razor-sharp lineups and creative designs.',
+    image: '/crew/crew-1-dawit.png',
+    specialties: 'Skin Fades · Lineups · Designs',
+    experience: '6 years',
+    featured: false,
+    order: 2,
+  },
+  {
+    name: 'Yonas',
+    role: 'Style Barber',
+    bio: 'The go-to for modern, textured cuts. Brings fresh energy and the latest trends to every chair.',
+    image: '/crew/crew-2-yonas.png',
+    specialties: 'Modern Cuts · Textured Tops · Styling',
+    experience: '5 years',
+    featured: false,
+    order: 3,
+  },
+  {
+    name: 'Selam',
+    role: 'Kids Specialist',
+    bio: 'Patient, playful, and precise. Makes every child\'s haircut a fun and happy experience.',
+    image: '/crew/crew-3-selam.png',
+    specialties: 'Kids Cuts · Gentle Grooming',
+    experience: '4 years',
+    featured: false,
+    order: 4,
+  },
+  {
+    name: 'Abel',
+    role: 'Barber',
+    bio: 'Detail-obsessed and always evolving. Abel treats every haircut as a craft to be perfected.',
+    image: '/crew/crew-4-abel.png',
+    specialties: 'Precision Fades · Beard Sculpting',
+    experience: '5 years',
+    featured: false,
+    order: 5,
+  },
+  {
+    name: 'Robel',
+    role: 'Master Groomer',
+    bio: 'A veteran of the craft. Calm hands, sharp eye, and a signature finish every single time.',
+    image: '/crew/crew-5-robel.png',
+    specialties: 'Classic Cuts · Hot Towel Shaves',
+    experience: '12 years',
+    featured: false,
+    order: 6,
+  },
+  {
+    name: 'Henok',
+    role: 'Barber',
+    bio: 'The newest talent on the floor with a fresh perspective and a steady hand.',
+    image: '/crew/crew-6-henok.png',
+    specialties: 'Trend Cuts · Styling · Designs',
+    experience: '3 years',
+    featured: false,
+    order: 7,
+  },
+]
+
+const offers = [
+  {
+    title: 'First Visit Special',
+    description: 'New to Chapi? Get 10% off your first cut — VIP, normal, or child section.',
+    badge: '10% OFF',
+    icon: 'gift',
+    active: true,
+    order: 1,
+  },
+  {
+    title: 'Father & Son Combo',
+    description: 'Bring your kid and both of you get a fresh look for a special combo price.',
+    badge: 'COMBO DEAL',
+    icon: 'users',
+    active: true,
+    order: 2,
+  },
+  {
+    title: 'VIP Loyalty Card',
+    description: 'Every 5th VIP visit is on us. Because loyalty deserves to be rewarded.',
+    badge: 'LOYALTY',
+    icon: 'crown',
+    active: true,
+    order: 3,
+  },
+]
+
+// Before & After transformation pairs. Reuses gallery images (all real haircut
+// photos) as before/after pairs so the section has content out of the box.
+const transformations = [
+  { before: '/gallery/work-01.png', after: '/gallery/work-08.png', label: 'Sharp Fade Transformation', order: 1, active: true },
+  { before: '/gallery/work-02.png', after: '/gallery/work-14.png', label: 'Classic to Modern', order: 2, active: true },
+  { before: '/gallery/work-03.png', after: '/gallery/work-16.png', label: 'Precision Line Up', order: 3, active: true },
+  { before: '/gallery/work-05.png', after: '/gallery/work-18.png', label: 'Texture Refresh', order: 4, active: true },
+  { before: '/gallery/work-06.png', after: '/gallery/work-20.png', label: 'Beard Grooming', order: 5, active: true },
+]
+
+// Achievement / award flip cards. Values mirror the stats shown elsewhere on
+// the site so the section feels coherent.
+const achievements = [
+  { title: 'Happy Clients', value: '12K+', icon: 'users', color: 'bronze', description: 'Over twelve thousand satisfied clients have trusted Chapi with their look. Every single one walked out feeling their best.', order: 1 },
+  { title: 'Years of Craft', value: '8', icon: 'award', color: 'bronze', description: 'Eight years of dedication, refinement, and mastery. A craft honed across thousands of cuts and countless styles.', order: 2 },
+  { title: 'Celebrity Clients', value: '50+', icon: 'star', color: 'bronze', description: 'From musicians to athletes and actors — over fifty celebrities choose Chapi for their signature look.', order: 3 },
+  { title: 'Average Rating', value: '4.9', icon: 'trending', color: 'bronze', description: 'A near-perfect rating from thousands of reviews. We do not rest until every cut is flawless.', order: 4 },
 ]
 
 const services = [
@@ -121,6 +244,12 @@ const settings = [
   { key: 'ctaSubtitle', value: 'Book your chair today and experience the Chapi difference' },
   { key: 'faqTitle', value: 'Frequently Asked Questions' },
   { key: 'faqSubtitle', value: 'Everything you need to know before your visit' },
+  { key: 'teamTitle', value: 'Meet the Crew' },
+  { key: 'teamSubtitle', value: 'The skilled hands behind every great cut' },
+  { key: 'teamFollowLabel', value: 'Follow' },
+  { key: 'offersTitle', value: 'Special Offers' },
+  { key: 'offersSubtitle', value: 'Exclusive deals to make your visit even better' },
+  { key: 'offersCtaText', value: 'Book Now' },
 ]
 
 const owner = {
@@ -190,6 +319,26 @@ async function main() {
   await db.fAQ.deleteMany({})
   await db.fAQ.createMany({ data: faqs })
   console.log(`✓ Seeded ${faqs.length} FAQs`)
+
+  // Barbers (crew)
+  await db.barber.deleteMany({})
+  await db.barber.createMany({ data: barbers })
+  console.log(`✓ Seeded ${barbers.length} barbers`)
+
+  // Offers
+  await db.offer.deleteMany({})
+  await db.offer.createMany({ data: offers })
+  console.log(`✓ Seeded ${offers.length} offers`)
+
+  // Transformations (Before & After flip cards)
+  await db.transformation.deleteMany({})
+  await db.transformation.createMany({ data: transformations })
+  console.log(`✓ Seeded ${transformations.length} transformations`)
+
+  // Achievements (3D flip stat cards)
+  await db.achievement.deleteMany({})
+  await db.achievement.createMany({ data: achievements })
+  console.log(`✓ Seeded ${achievements.length} achievements`)
 
   console.log('✅ Seeding complete!')
 }

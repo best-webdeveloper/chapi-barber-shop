@@ -131,11 +131,14 @@
   }
   html {
     scroll-behavior: smooth;
+    /* Prevent horizontal scroll from 3D-transformed marquees / orbit fields */
+    overflow-x: hidden;
   }
   body {
     @apply bg-background text-foreground;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
 }
 
@@ -375,6 +378,25 @@
   /* Spin slow */
   .animate-spin-slow {
     animation: spin 24s linear infinite;
+  }
+
+  /* Orbit field rotation — used by the crew section. Very slow (5 min/turn)
+     so the constellation drifts without distracting. Paired with the reverse
+     animation on each avatar so portraits stay perfectly upright. */
+  .chapi-orbit-spin {
+    animation: chapi-orbit-spin 300s linear infinite;
+  }
+  .chapi-orbit-spin-reverse {
+    animation: chapi-orbit-spin-reverse 300s linear infinite;
+  }
+
+  @keyframes chapi-orbit-spin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+  @keyframes chapi-orbit-spin-reverse {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(-360deg); }
   }
 
   /* Pulse glow */

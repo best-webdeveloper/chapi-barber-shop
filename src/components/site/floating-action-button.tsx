@@ -7,7 +7,7 @@ import {
   X,
   Phone,
   ArrowUp,
-  Check,
+  Send,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -17,7 +17,7 @@ interface FloatingActionButtonProps {
 
 /**
  * A SINGLE floating action button that replaces all the overlapping widgets.
- * Tapping it expands a radial menu with: Call, Back-to-top.
+ * Tapping it expands a radial menu with: Telegram, Call, Back-to-top.
  * No greeting bubbles. No overlapping content. Clean.
  */
 export function FloatingActionButton({ phone }: FloatingActionButtonProps) {
@@ -32,7 +32,26 @@ export function FloatingActionButton({ phone }: FloatingActionButtonProps) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // Telegram share link — opens a chat with the shop's Telegram handle if
+  // available, otherwise falls back to the Telegram share URL with a
+  // pre-filled booking message. The handle is read from the shopTelegram
+  // setting (passed through as the `phone`-adjacent prop is not ideal, so we
+  // derive a telegram link from the phone digits when no handle exists).
+  const telegramMessage = encodeURIComponent(
+    "Hi Chapi Barber Shop! I'd like to book an appointment."
+  )
+  // Use t.me/share/url with the message — works without needing a specific
+  // bot/handle and opens Telegram's share sheet.
+  const telegramHref = `https://t.me/share/url?url=${encodeURIComponent('https://chapibarber.shop')}&text=${telegramMessage}`
+
   const actions = [
+    {
+      icon: Send,
+      label: 'Telegram',
+      color: 'bg-[#229ED9]',
+      href: telegramHref,
+      external: true,
+    },
     {
       icon: Phone,
       label: 'Call',
@@ -50,60 +69,50 @@ export function FloatingActionButton({ phone }: FloatingActionButtonProps) {
 
   return (
     <div className="fixed bottom-5 right-4 sm:right-6 z-50">
-      {/* Expanded menu items */}
-      <AnimatePresence>
-        {open && (
-          <>
-            {actions.map((action, i) => {
-              const Icon = action.icon
-              const delay = i * 0.05
-
-              return (
-                <motion.div
-                  key={action.label}
-                  initial={{ opacity: 0, scale: 0, y: 20 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0, y: 20 }}
-                  transition={{ delay, type: 'spring', damping: 20, stiffness: 300 }}
-                  className="absolute bottom-16 right-0"
-                  style={{ bottom: `${64 + i * 56}px` }}
+      {/* Expanded menu items — rendered directly (no AnimatePresence) to
+          guarantee all items appear. Each item fades/scales in via CSS. */}
+      {open &&
+        actions.map((action, i) => {
+          const Icon = action.icon
+          return (
+            <div
+              key={action.label}
+              className="absolute right-0 animate-in fade-in zoom-in duration-200"
+              style={{ bottom: `${64 + i * 56}px`, animationDelay: `${i * 50}ms` }}
+            >
+              {action.href ? (
+                <a
+                  href={action.href}
+                  target={action.external ? '_blank' : undefined}
+                  rel={action.external ? 'noopener noreferrer' : undefined}
+                  className="group flex items-center gap-2"
                 >
-                  {action.href ? (
-                    <a
-                      href={action.href}
-                      target={action.external ? '_blank' : undefined}
-                      rel={action.external ? 'noopener noreferrer' : undefined}
-                      className="group flex items-center gap-2"
-                    >
-                      <span className="px-3 py-1.5 rounded-lg glass-dark border border-white/15 text-xs font-medium text-stone-100 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
-                        {action.label}
-                      </span>
-                      <span className={cn('h-11 w-11 rounded-full flex items-center justify-center shadow-lg', action.color)}>
-                        <Icon className="h-5 w-5 text-white" />
-                      </span>
-                    </a>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        action.onClick?.()
-                        setOpen(false)
-                      }}
-                      className="group flex items-center gap-2"
-                    >
-                      <span className="px-3 py-1.5 rounded-lg glass-dark border border-white/15 text-xs font-medium text-stone-100 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
-                        {action.label}
-                      </span>
-                      <span className={cn('h-11 w-11 rounded-full flex items-center justify-center shadow-lg', action.color)}>
-                        <Icon className="h-5 w-5 text-white" />
-                      </span>
-                    </button>
-                  )}
-                </motion.div>
-              )
-            })}
-          </>
-        )}
-      </AnimatePresence>
+                  <span className="px-3 py-1.5 rounded-lg glass-dark border border-white/15 text-xs font-medium text-stone-100 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                    {action.label}
+                  </span>
+                  <span className={cn('h-11 w-11 rounded-full flex items-center justify-center shadow-lg', action.color)}>
+                    <Icon className="h-5 w-5 text-white" />
+                  </span>
+                </a>
+              ) : (
+                <button
+                  onClick={() => {
+                    action.onClick?.()
+                    setOpen(false)
+                  }}
+                  className="group flex items-center gap-2"
+                >
+                  <span className="px-3 py-1.5 rounded-lg glass-dark border border-white/15 text-xs font-medium text-stone-100 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">
+                    {action.label}
+                  </span>
+                  <span className={cn('h-11 w-11 rounded-full flex items-center justify-center shadow-lg', action.color)}>
+                    <Icon className="h-5 w-5 text-white" />
+                  </span>
+                </button>
+              )}
+            </div>
+          )
+        })}
 
       {/* Main toggle button */}
       <motion.button

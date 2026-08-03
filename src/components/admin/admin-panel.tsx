@@ -141,16 +141,31 @@ export function AdminPanel({
   }, [open])
 
   // Download the source ZIP — triggered by the button OR Ctrl+Shift+S.
-  const handleDownloadSource = () => {
-    const a = document.createElement('a')
-    a.href = '/chapi-source.zip'
-    a.download = 'chapi-source.zip'
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    toast.success('Downloading source ZIP', {
-      description: 'chapi-source.zip — full website + deployment config',
-    })
+  // Hits /api/admin/source which dynamically zips the current project source
+  // (always up-to-date with the running code, including admin edits).
+  const handleDownloadSource = async () => {
+    try {
+      toast.loading('Bundling source ZIP...', { id: 'src-download' })
+      const res = await fetch('/api/admin/source')
+      if (!res.ok) {
+        throw new Error(res.status === 401 ? 'Unauthorized' : 'Download failed')
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'chapi-source.zip'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      toast.success('Source ZIP downloaded', {
+        id: 'src-download',
+        description: 'chapi-source.zip — current project source + deploy config',
+      })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Download failed', { id: 'src-download' })
+    }
   }
 
   // Keyboard shortcut: Ctrl+Shift+S → download source ZIP (only while admin open)
@@ -395,10 +410,12 @@ export function AdminPanel({
                           url: '',
                           platform: 'tiktok',
                           caption: '',
+                          thumbnail: '',
                         }}
                         renderPreview={(item) => item.caption || 'Video'}
                         fields={[
                           { key: 'url', label: 'Video URL', type: 'url', full: true },
+                          { key: 'thumbnail', label: 'Thumbnail Image (optional)', type: 'image', full: true },
                           { key: 'caption', label: 'Caption', full: true },
                           { key: 'platform', label: 'Platform' },
                           { key: 'order', label: 'Order', type: 'number' },

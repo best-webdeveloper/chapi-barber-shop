@@ -261,6 +261,22 @@ export function Videos({ videos, title, subtitle, followText, shopTiktok }: Vide
                             style={{ background: 'linear-gradient(135deg, #1a1208, #0d0b09)' }}
                           />
 
+                          {/* Optional uploaded thumbnail — shown as the card
+                              poster so the video has a real preview image even
+                              before it's played. Sits above the gradient and
+                              below the overlays so text stays readable. */}
+                          {video.thumbnail && (
+                            <img
+                              src={video.thumbnail}
+                              alt={video.caption || 'Video thumbnail'}
+                              loading="lazy"
+                              className="absolute inset-0 h-full w-full object-cover"
+                              onError={(e) => {
+                                ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                              }}
+                            />
+                          )}
+
                           {/* Animated bronze glow inside card */}
                           <motion.div
                             animate={{ opacity: [0.3, 0.6, 0.3] }}
