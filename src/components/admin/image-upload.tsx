@@ -29,11 +29,27 @@ export function ImageUpload({ value, onChange, label, className }: ImageUploadPr
       const formData = new FormData()
       formData.append('file', file)
       const res = await fetch('/api/admin/upload', { method: 'POST', body: formData })
-      if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error || 'Upload failed')
+
+      // Safely parse the JSON response. If the server returns HTML (e.g. a 404
+      // page or a serverless function error), res.json() throws
+      // "Unexpected token '<'". We catch that and show a helpful message.
+      let data: { url?: string; error?: string }
+      try {
+        data = await res.json()
+      } catch {
+        throw new Error(
+          res.ok
+            ? 'Upload succeeded but the server returned an unexpected response. Check your Blob token.'
+            : `Upload failed (HTTP ${res.status}). The server may be redeploying — try again in a moment.`
+        )
       }
-      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || `Upload failed (HTTP ${res.status})`)
+      }
+      if (!data.url) {
+        throw new Error('Upload succeeded but no URL was returned.')
+      }
       onChange(data.url)
       toast.success('Image uploaded!')
     } catch (e) {

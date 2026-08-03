@@ -332,3 +332,36 @@ Stage Summary:
 - The site will now load immediately after deploy — the Prisma client automatically handles the PgBouncer connection parameters.
 - The production database is fully seeded with all content.
 - The fix is in the downloadable source ZIP (verified: 6 references to pgbouncer/prepare_threshold in db.ts).
+
+---
+Task ID: 12
+Agent: main (orchestrator)
+Task: Fix image upload — "Unexpected token '<', '<!DOCTYPE'... is not valid JSON" error. Upload not working on Vercel (with Blob connected) or locally.
+
+Root cause:
+- The `/api/admin/upload/route.ts` file was MISSING (deleted at some point during the theme removals).
+- When the admin tried to upload, the fetch hit a non-existent route → Next.js returned a 404 HTML page → `res.json()` tried to parse the HTML → "Unexpected token '<'" crash.
+
+Fixes:
+1. **Recreated `src/app/api/admin/upload/route.ts`** — the full upload endpoint with:
+   - Admin auth check (401 without login)
+   - File type validation (JPG/PNG/WEBP/GIF)
+   - 8 MB size cap
+   - Vercel Blob path (when `BLOB_READ_WRITE_TOKEN` is set → uses `@vercel/blob` `put()`, returns public https URL)
+   - Local fallback (saves to `/public/uploads/`, returns relative path)
+
+2. **Hardened `src/components/admin/image-upload.tsx`** — the `handleFile` function now wraps `res.json()` in try/catch. If the server returns HTML (e.g. a 404 page or serverless error) instead of JSON, it shows a helpful toast message ("Upload failed (HTTP XXX). The server may be redeploying — try again in a moment.") instead of crashing with "Unexpected token".
+
+Verification:
+- Upload without auth → `{"error":"Unauthorized"}` (JSON) ✓
+- Upload with auth + valid image → `{"url":"/uploads/..."}` (JSON) ✓
+- Upload with non-image file → `{"error":"Unsupported file type..."}` (JSON) ✓
+- Upload with no file → `{"error":"Request must be multipart/form-data..."}` (JSON) ✓
+- Browser: Gallery edit form shows Upload/URL toggle, drop area renders, file input works ✓
+- Source ZIP includes the upload route ✓
+- Lint clean ✓
+
+Stage Summary:
+- Image upload works locally (local fallback) AND will work on Vercel (with BLOB_READ_WRITE_TOKEN set).
+- The "Unexpected token '<'" error is permanently fixed — the route exists and returns proper JSON.
+- The error handling is now robust: even if the server returns HTML for any reason, the user sees a helpful toast message instead of a crash.
