@@ -15,11 +15,6 @@ Deploy to **Vercel + Supabase** with zero terminal commands. All you need is in 
    - If your password contains `@`, replace it with `%40`
    - This is the **only** database URL you need
 
-> **Why the pooler?** The direct connection (port 5432) is often blocked from
-> Vercel's build servers, causing `P1001: Can't reach database server`. The
-> pooler (port 6543) is always reachable and works for both runtime queries
-> and `prisma db push`.
-
 ## Step 2 — Push the code to GitHub
 
 1. Unzip this ZIP
@@ -50,32 +45,27 @@ Deploy to **Vercel + Supabase** with zero terminal commands. All you need is in 
 | `ADMIN_SESSION_SECRET` | Any long random string (used to sign session cookies) |
 | `BLOB_READ_WRITE_TOKEN` | (optional) From Vercel → Storage → Blob. Enables image uploads to Vercel Blob. Without it, uploads fall back to `/public/uploads/`. |
 
-5. Click **Deploy**. The build will:
-   - Run `prisma generate` (creates the Prisma Client from the Postgres schema)
-   - Run `next build` (compiles the app)
-   - **No database connection during build** — the build always succeeds
+5. Click **Deploy**. The build is fast — it only runs:
+   - `prisma generate` (creates the Prisma Client)
+   - `next build` (compiles the app)
+   - **No database connection during build** → the build always succeeds quickly
 
-## Step 4 — Set up the database (one click)
+## Step 4 — Open your site
 
-After your first deploy, the site will show a **"Database setup needed"** screen
-with a button. Click it (or visit `https://YOUR-URL/api/setup` in your browser).
+That's it! 🎉
 
-This runs `prisma db push` (creates all tables) + `prisma db seed` (adds
-services, gallery, barbers, crew, offers, FAQs, etc.) using the **pooler**
-connection. It takes about 10 seconds.
-
-You'll see a JSON response like:
-```json
-{ "success": true, "counts": { "services": 3, "barbers": 7, "gallery": 20, "settings": 46 } }
-```
-
-Refresh your site — it's now live with all content! 🎉
-
-## Step 5 — Open your site
+The first time someone visits the site, it **automatically sets up the database**
+(creates all tables + seeds content) in the background — the visitor just sees a
+brief loading screen for ~10 seconds, then the full site loads. No buttons to click,
+no setup screen, no manual steps.
 
 - Press **Ctrl+Shift+A** (or **Cmd+Shift+A** on Mac) on the live site to open the admin login
 - Use the password you set in `ADMIN_PASSWORD` (default: `chapi2024`)
 - Edit all content, images, prices, team, gallery, offers, FAQs from the admin panel
+
+> **Note:** If you ever need to reset the database (e.g. after changing the schema),
+> visit `https://YOUR-URL/api/setup` in your browser. This recreates all tables
+> and re-seeds the content.
 
 ---
 
@@ -99,16 +89,6 @@ as your `DATABASE_URL`. The pooler is always reachable from Vercel.
 
 Also check that your Supabase project is not **paused** (free tier pauses after 7 days
 of inactivity). Go to supabase.com → your project → it will show a "Resume" button if paused.
-
-### Build succeeded but site shows "Database setup needed"
-This is expected on first deploy! The build doesn't touch the database. Just visit
-`https://YOUR-URL/api/setup` (or click the button on the setup screen) to create the
-tables and seed the content.
-
-### "the URL must start with the protocol `file:`"
-The Prisma Client was generated from the SQLite schema instead of the PostgreSQL schema.
-This is fixed — the build runs `prisma generate --schema=prisma/schema.postgres.prisma`.
-Make sure your `vercel.json` contains this build command.
 
 ### Image uploads don't work
 Set `BLOB_READ_WRITE_TOKEN` in Vercel → Settings → Environment Variables.

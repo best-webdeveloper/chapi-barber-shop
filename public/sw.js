@@ -1,8 +1,11 @@
 // CHAPI Barber Shop — Service Worker
 // Enables PWA installability + offline support.
 // Strategy: cache-first for static assets, network-first for HTML, stale-while-revalidate for images.
+//
+// NOTE: This service worker is ONLY registered in production (NODE_ENV === 'production').
+// In dev, it's explicitly unregistered to prevent stale-cache module errors.
 
-const CACHE_VERSION = 'chapi-v1'
+const CACHE_VERSION = 'chapi-v3'
 const STATIC_CACHE = `${CACHE_VERSION}-static`
 const IMAGE_CACHE = `${CACHE_VERSION}-images`
 
@@ -23,14 +26,18 @@ self.addEventListener('install', (event) => {
   self.skipWaiting()
 })
 
-// Clean old caches on activate.
+// Clean ALL old caches on activate — including any from previous versions
+// (chapi-v1, chapi-v2, etc.). This ensures stale JS bundles are purged.
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => !k.startsWith(CACHE_VERSION))
-          .map((k) => caches.delete(k))
+          .filter((k) => k !== STATIC_CACHE && k !== IMAGE_CACHE)
+          .map((k) => {
+            console.log('[SW] Deleting old cache:', k)
+            return caches.delete(k)
+          })
       )
     )
   )

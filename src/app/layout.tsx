@@ -187,6 +187,16 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        {/* Unregister stale service workers in dev mode — prevents the
+            "module factory is not available" error caused by cached stale
+            JS bundles. In production, the SW is registered by <PWAInstall>. */}
+        {process.env.NODE_ENV !== 'production' && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(s){s.unregister()})}).catch(function(){})}`
+            }}
+          />
+        )}
       </head>
       <body
         suppressHydrationWarning

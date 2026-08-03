@@ -65,12 +65,22 @@ export function PWAInstall({
         true
     setIsInstalled(standalone)
 
-    // Register the service worker — required for installability on most browsers.
-    if ('serviceWorker' in navigator) {
+    // Register the service worker — ONLY in production.
+    // In dev, the SW caches JS bundles cache-first, which breaks HMR and causes
+    // stale module errors ("module factory is not available"). Production builds
+    // have content-hashed filenames so cache-first is safe there.
+    if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
       navigator.serviceWorker.register('/sw.js').catch(() => {
         // SW registration failure is non-fatal; the install button still works
         // via beforeinstallprompt on browsers that don't require a SW.
       })
+    } else if ('serviceWorker' in navigator) {
+      // In dev: unregister any existing service worker so it stops caching
+      // stale bundles. This clears the old cache that causes the
+      // "module factory is not available" error.
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister())
+      }).catch(() => {})
     }
 
     const handleBeforeInstall = (e: Event) => {

@@ -242,3 +242,24 @@ Stage Summary:
 - **The `/api/setup` npx ENOENT error is permanently fixed** — no subprocess, no npm cache needed.
 - All fixes are in the downloadable source ZIP (7.3 MB, 207 files).
 - Lint clean, local site verified working, production DB verified seeded.
+
+---
+Task ID: 8
+Agent: main (orchestrator)
+Task: Remove the "Almost there!" setup screen entirely. The site should deploy and just work — no user interaction needed. Also fix the slow build (remove all DB operations from the build).
+
+Fixes applied:
+1. **`vercel.json`** — build command is now just `prisma generate && next build`. No `prisma db push`, no seed, no DB connection during build. The build is FAST (~30s) and always succeeds.
+2. **`page.tsx`** — removed the "Almost there!" setup screen entirely. Now when `setupNeeded` is true (DB tables don't exist yet), the page silently auto-runs `/api/setup` in the background via a `useEffect` and shows the loading screen briefly while tables are created + content is seeded. Once done, it refreshes the content and the full site loads. No buttons, no user interaction.
+3. Removed unused `Scissors`/`Database`/`motion` imports from page.tsx.
+4. **`DEPLOY.md`** — updated to remove all mention of the setup screen. Now says: "The first time someone visits the site, it automatically sets up the database in the background — the visitor just sees a brief loading screen for ~10 seconds, then the full site loads."
+5. Fixed a stale Turbopack HMR cache issue (the `Database` icon import was cached from the old setup screen code). Cleared `.next` cache + closed the browser to purge it.
+
+Production database verification:
+- Confirmed the production Supabase DB is fully seeded: 46 settings, 7 barbers, 20 gallery images, 5 videos, 3 services. The site will work immediately after deploy.
+
+Stage Summary:
+- **Build is fast**: `prisma generate && next build` only — no DB connection, ~30s.
+- **No setup screen**: the site auto-sets-up silently if needed (first visit to a fresh DB). The user never sees "Almost there!" or a "Set Up Database" button.
+- **Production DB is ready**: already seeded, the site will work immediately after deploy.
+- All fixes are in the downloadable source ZIP (7.3 MB, verified).

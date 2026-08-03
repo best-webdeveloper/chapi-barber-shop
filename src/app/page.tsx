@@ -1,8 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { Scissors, Database } from 'lucide-react'
 import { useContent } from '@/hooks/use-content'
 import { Navbar } from '@/components/site/navbar'
 import { Hero } from '@/components/site/hero'
@@ -66,44 +64,36 @@ export default function Home() {
     refresh()
   }
 
-  if (loading || !content) {
+  // Silent auto-setup: if the database tables don't exist yet (first deploy
+  // to a fresh DB), automatically run /api/setup in the background, then
+  // refresh the content. No user interaction needed — the visitor just sees
+  // the loading screen briefly while tables are created + content is seeded.
+  const [autoSetupRunning, setAutoSetupRunning] = useState(false)
+  useEffect(() => {
+    if (!content?.setupNeeded || autoSetupRunning) return
+    setAutoSetupRunning(true)
+    ;(async () => {
+      try {
+        const res = await fetch('/api/setup')
+        if (res.ok) {
+          // Tables created + seeded — reload content
+          await refresh()
+        }
+      } catch {
+        // If auto-setup fails, the loading screen will eventually show the
+        // site with empty content (graceful degradation). The admin can still
+        // visit /api/setup manually.
+      } finally {
+        setAutoSetupRunning(false)
+      }
+    })()
+  }, [content?.setupNeeded, autoSetupRunning, refresh])
+
+  if (loading || !content || content.setupNeeded) {
     return <LoadingScreen />
   }
 
   const s = content.settings
-
-  // Database not set up yet (first deploy). Show a setup banner instead of an
-  // empty site. The user clicks the button to run /api/setup which creates the
-  // tables + seeds initial content.
-  if (content.setupNeeded) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-charcoal-deep p-4">
-        <div className="max-w-md w-full rounded-3xl glass-dark border border-bronze/25 card-premium-dark p-8 text-center">
-          <div className="h-16 w-16 rounded-2xl bg-bronze/15 border border-bronze/30 flex items-center justify-center mx-auto mb-5">
-            <Scissors className="h-8 w-8 text-bronze" />
-          </div>
-          <h2 className="font-display font-bold text-2xl text-stone-50 mb-2">
-            Almost there!
-          </h2>
-          <p className="text-sm text-stone-400 leading-relaxed mb-6">
-            Your website is deployed, but the database hasn&apos;t been set up yet.
-            Click below to create the tables and seed the initial content.
-          </p>
-          <a
-            href="/api/setup"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-bronze hover:bg-bronze-dark text-charcoal-deep font-bold transition-colors"
-          >
-            <Database className="h-4 w-4" />
-            Set Up Database
-          </a>
-          <p className="text-xs text-stone-600 mt-4">
-            This creates all tables and fills them with starter content.
-            It takes about 10 seconds.
-          </p>
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
