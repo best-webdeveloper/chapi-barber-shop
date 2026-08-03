@@ -1,17 +1,24 @@
 // PostgreSQL schema for Vercel + Supabase deployment.
 // This is an EXACT mirror of prisma/schema.prisma (SQLite) — same models, same fields,
 // same defaults, same nullability. Only the provider differs.
-// On Vercel, set DATABASE_URL to your Supabase direct connection (port 5432) and the
-// build will run: prisma generate + prisma db push using THIS schema.
+//
+// CONNECTION NOTES:
+//   - `url` uses DATABASE_URL (your Supabase POOLER connection, port 6543).
+//     This is what the app uses at runtime AND what `prisma db push` uses to
+//     create tables. The pooler works for DDL and is reachable from Vercel.
+//   - We do NOT use `directUrl` because the Supabase direct connection
+//     (port 5432) is often blocked from Vercel's build servers (P1001 error).
+//     You only need ONE env var: DATABASE_URL (the pooler URL).
+//   - If your pooler URL doesn't already include `?pgbouncer=true`, don't
+//     worry — Prisma 6.x handles Supabase pooler URLs automatically.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider  = "postgresql"
+  provider = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
 }
 
 // Key-value settings for all editable text content on the site.

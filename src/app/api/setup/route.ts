@@ -5,19 +5,29 @@ import { db } from '@/lib/db'
 
 const execAsync = promisify(exec)
 
-// Browser-based fallback to push the Prisma schema + seed the database.
-// Useful if the Vercel build's seed step was skipped.
-// GET /api/setup  → runs `prisma db push` then `prisma db seed`, returns JSON status.
+/**
+ * GET /api/setup — creates the database tables and seeds initial content.
+ *
+ * This is the primary way to set up the database after deploying to Vercel.
+ * The build does NOT touch the database (to avoid P1001 connection errors),
+ * so you visit this URL once after your first deploy.
+ *
+ * Works with the Supabase POOLER connection (port 6543) — no direct connection
+ * (port 5432) needed, since the postgres schema no longer uses `directUrl`.
+ *
+ * Response is JSON with per-step status:
+ *   { success: boolean, steps: [...], counts: {...} }
+ */
 export async function GET() {
   const steps: { step: string; ok: boolean; message: string }[] = []
 
-  // 1. prisma db push (use postgres schema if DATABASE_URL is a postgres URL, else default)
+  // 1. prisma db push — creates all tables using the POOLER connection
   try {
     const isPostgres = (process.env.DATABASE_URL || '').startsWith('postgres')
     const schemaFlag = isPostgres ? ' --schema=prisma/schema.postgres.prisma' : ''
     const { stdout, stderr } = await execAsync(`npx prisma db push${schemaFlag}`, {
       cwd: process.cwd(),
-      timeout: 90_000,
+      timeout: 120_000,
     })
     steps.push({
       step: 'prisma db push',
@@ -25,18 +35,28 @@ export async function GET() {
       message: (stdout || stderr || '').slice(-400),
     })
   } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unknown error'
     steps.push({
       step: 'prisma db push',
       ok: false,
-      message: err instanceof Error ? err.message.slice(-400) : 'unknown error',
+      message: msg.slice(-400),
     })
+    // If db push fails, no point trying to seed
+    return NextResponse.json(
+      {
+        success: false,
+        steps,
+        hint: 'Could not connect to the database. Check that DATABASE_URL is set correctly in Vercel → Settings → Environment Variables, and that your Supabase project is not paused.',
+      },
+      { status: 500 }
+    )
   }
 
-  // 2. prisma db seed (runs `tsx prisma/seed.ts` per package.json prisma.seed)
+  // 2. Seed — fills the tables with starter content
   try {
     const { stdout, stderr } = await execAsync('npx tsx prisma/seed.ts', {
       cwd: process.cwd(),
-      timeout: 90_000,
+      timeout: 120_000,
     })
     steps.push({
       step: 'prisma db seed',
@@ -67,7 +87,14 @@ export async function GET() {
 
   const allOk = steps.every((s) => s.ok)
   return NextResponse.json(
-    { success: allOk, steps, counts },
+    {
+      success: allOk,
+      steps,
+      counts,
+      hint: allOk
+        ? 'Database is ready! Refresh your site to see the content.'
+        : 'Some steps failed. Check the messages above.',
+    },
     { status: allOk ? 200 : 500 }
   )
 }

@@ -153,4 +153,6 @@ export interface SiteContent {
   offers: Offer[]
   transformations: Transformation[]
   achievements: Achievement[]
+  /** True when the DB tables don't exist yet (first deploy, before /api/setup). */
+  setupNeeded?: boolean
 }
