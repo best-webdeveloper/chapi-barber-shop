@@ -263,3 +263,27 @@ Stage Summary:
 - **No setup screen**: the site auto-sets-up silently if needed (first visit to a fresh DB). The user never sees "Almost there!" or a "Set Up Database" button.
 - **Production DB is ready**: already seeded, the site will work immediately after deploy.
 - All fixes are in the downloadable source ZIP (7.3 MB, verified).
+
+---
+Task ID: 9
+Agent: main (orchestrator)
+Task: Fix the Vercel build error: "Warning: Module not found: Can't resolve '@/prisma/seed'" + "Error: ENOENT: no such file or directory, open '.next/next-server.js.nft.json'"
+
+Root cause:
+- `/api/setup/route.ts` imported `runSeed` from `@/prisma/seed`, but the `@/` alias maps to `./src/`, so it tried to resolve `./src/prisma/seed` — which doesn't exist (the file is at the project root `prisma/seed.ts`).
+- Turbopack couldn't resolve this → build warning → incomplete NFT (Node File Tracing) output → fatal `ENOENT` error on `next-server.js.nft.json`.
+
+Fix:
+- Created `src/lib/seed.ts` with ALL the seed data + the `runSeed(db)` function. This is properly inside `src/` so the `@/` alias works.
+- Made `prisma/seed.ts` a thin wrapper: `import { runSeed } from '../src/lib/seed'` — it creates a PrismaClient and calls `runSeed`. The standalone script still works for `bun run prisma/seed.ts`.
+- Updated `/api/setup/route.ts` to `import('@/lib/seed')` instead of `@/prisma/seed`.
+
+Verification:
+- `bun run lint` — clean
+- `bunx tsx prisma/seed.ts` — works (seeds all content)
+- `bun run build` — **succeeds with exit code 0** (no module warnings, no NFT errors)
+- Downloadable source ZIP verified to include `src/lib/seed.ts` + the corrected imports
+
+Stage Summary:
+- The Vercel build will now succeed. The `@/prisma/seed` module-not-found error is permanently fixed.
+- All fixes are in the downloadable source ZIP (7.3 MB).

@@ -67,11 +67,10 @@ export async function GET() {
     )
   }
 
-  // 2. Seed content using the Prisma Client directly (no npx tsx needed)
+  // 2. Seed content using the Prisma Client directly (no npx tsx needed).
+  // The seed data + function live in src/lib/seed.ts (importable via @/ alias).
   try {
-    // Dynamically import the seed function (avoids bundling prisma/seed.ts
-    // into the client bundle).
-    const { runSeed } = await import('@/prisma/seed')
+    const { runSeed } = await import('@/lib/seed')
     await runSeed(db)
     steps.push({
       step: 'Seed content',
