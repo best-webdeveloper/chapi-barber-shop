@@ -262,12 +262,12 @@ const owner = {
   phone: '0954763871',
 }
 
-async function main() {
+async function main(dbClient: PrismaClient = db) {
   console.log('Seeding database...')
 
   // Settings
   for (const s of settings) {
-    await db.setting.upsert({
+    await dbClient.setting.upsert({
       where: { key: s.key },
       update: { value: s.value },
       create: s,
@@ -276,78 +276,94 @@ async function main() {
   console.log(`✓ Seeded ${settings.length} settings`)
 
   // Owner
-  await db.owner.deleteMany({})
-  await db.owner.create({ data: owner })
+  await dbClient.owner.deleteMany({})
+  await dbClient.owner.create({ data: owner })
   console.log('✓ Seeded owner')
 
   // Gallery
-  await db.galleryImage.deleteMany({})
-  await db.galleryImage.createMany({ data: galleryImages })
+  await dbClient.galleryImage.deleteMany({})
+  await dbClient.galleryImage.createMany({ data: galleryImages })
   console.log(`✓ Seeded ${galleryImages.length} gallery images`)
 
   // Celebrities
-  await db.celebrity.deleteMany({})
-  await db.celebrity.createMany({ data: celebrities })
+  await dbClient.celebrity.deleteMany({})
+  await dbClient.celebrity.createMany({ data: celebrities })
   console.log(`✓ Seeded ${celebrities.length} celebrities`)
 
   // Videos
-  await db.video.deleteMany({})
-  await db.video.createMany({ data: videos })
+  await dbClient.video.deleteMany({})
+  await dbClient.video.createMany({ data: videos })
   console.log(`✓ Seeded ${videos.length} videos`)
 
   // Services
-  await db.service.deleteMany({})
-  await db.service.createMany({ data: services })
+  await dbClient.service.deleteMany({})
+  await dbClient.service.createMany({ data: services })
   console.log(`✓ Seeded ${services.length} services`)
 
   // Amenities
-  await db.amenity.deleteMany({})
-  await db.amenity.createMany({ data: amenities })
+  await dbClient.amenity.deleteMany({})
+  await dbClient.amenity.createMany({ data: amenities })
   console.log(`✓ Seeded ${amenities.length} amenities`)
 
   // Testimonials
-  await db.testimonial.deleteMany({})
-  await db.testimonial.createMany({ data: testimonials })
+  await dbClient.testimonial.deleteMany({})
+  await dbClient.testimonial.createMany({ data: testimonials })
   console.log(`✓ Seeded ${testimonials.length} testimonials`)
 
   // Opening hours
-  await db.openingHour.deleteMany({})
-  await db.openingHour.createMany({ data: openingHours })
+  await dbClient.openingHour.deleteMany({})
+  await dbClient.openingHour.createMany({ data: openingHours })
   console.log(`✓ Seeded ${openingHours.length} opening hours`)
 
   // FAQs
-  await db.fAQ.deleteMany({})
-  await db.fAQ.createMany({ data: faqs })
+  await dbClient.fAQ.deleteMany({})
+  await dbClient.fAQ.createMany({ data: faqs })
   console.log(`✓ Seeded ${faqs.length} FAQs`)
 
   // Barbers (crew)
-  await db.barber.deleteMany({})
-  await db.barber.createMany({ data: barbers })
+  await dbClient.barber.deleteMany({})
+  await dbClient.barber.createMany({ data: barbers })
   console.log(`✓ Seeded ${barbers.length} barbers`)
 
   // Offers
-  await db.offer.deleteMany({})
-  await db.offer.createMany({ data: offers })
+  await dbClient.offer.deleteMany({})
+  await dbClient.offer.createMany({ data: offers })
   console.log(`✓ Seeded ${offers.length} offers`)
 
   // Transformations (Before & After flip cards)
-  await db.transformation.deleteMany({})
-  await db.transformation.createMany({ data: transformations })
+  await dbClient.transformation.deleteMany({})
+  await dbClient.transformation.createMany({ data: transformations })
   console.log(`✓ Seeded ${transformations.length} transformations`)
 
   // Achievements (3D flip stat cards)
-  await db.achievement.deleteMany({})
-  await db.achievement.createMany({ data: achievements })
+  await dbClient.achievement.deleteMany({})
+  await dbClient.achievement.createMany({ data: achievements })
   console.log(`✓ Seeded ${achievements.length} achievements`)
 
   console.log('✅ Seeding complete!')
 }
 
-main()
-  .catch((e) => {
-    console.error('Seeding failed:', e)
-    process.exit(1)
-  })
-  .finally(async () => {
-    await db.$disconnect()
-  })
+/**
+ * Reusable seed function — can be called from:
+ *   1. `bun run prisma/seed.ts` (the CLI, used by the build)
+ *   2. `/api/setup` route (imported, to seed after raw SQL table creation)
+ *
+ * Accepts an optional PrismaClient so the /api/setup route can pass its own
+ * instance (and manage disconnect). When omitted, uses the module-level `db`.
+ */
+export async function runSeed(client?: PrismaClient): Promise<void> {
+  const dbClient = client ?? db
+  await main(dbClient)
+}
+
+// When run directly as a script (bun run prisma/seed.ts), execute the seed.
+if (require.main === module) {
+  main(db)
+    .catch((e) => {
+      console.error('Seeding failed:', e)
+      process.exit(1)
+    })
+    .finally(async () => {
+      await db.$disconnect()
+    })
+}

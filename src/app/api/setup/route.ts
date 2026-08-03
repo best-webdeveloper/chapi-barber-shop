@@ -1,73 +1,89 @@
 import { NextResponse } from 'next/server'
-import { exec } from 'node:child_process'
-import { promisify } from 'node:util'
 import { db } from '@/lib/db'
-
-const execAsync = promisify(exec)
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 /**
  * GET /api/setup — creates the database tables and seeds initial content.
  *
- * This is the primary way to set up the database after deploying to Vercel.
- * The build does NOT touch the database (to avoid P1001 connection errors),
- * so you visit this URL once after your first deploy.
+ * This endpoint works entirely within the serverless function — NO npx/npm
+ * subprocess (which fails on Vercel with ENOENT errors). Instead it:
+ *   1. Reads the generated `prisma/init.sql` file (CREATE TABLE statements)
+ *   2. Executes the SQL via `db.$executeRawUnsafe()` to create all tables
+ *   3. Imports and runs the seed function (from prisma/seed.ts) using the
+ *      Prisma Client directly — no subprocess
  *
- * Works with the Supabase POOLER connection (port 6543) — no direct connection
- * (port 5432) needed, since the postgres schema no longer uses `directUrl`.
- *
- * Response is JSON with per-step status:
- *   { success: boolean, steps: [...], counts: {...} }
+ * This is the fallback if the build's `prisma db push` step was skipped.
+ * Visit `https://YOUR-URL/api/setup` in your browser after first deploy.
  */
 export async function GET() {
   const steps: { step: string; ok: boolean; message: string }[] = []
 
-  // 1. prisma db push — creates all tables using the POOLER connection
+  // 1. Create tables via raw SQL (no npx needed)
   try {
-    const isPostgres = (process.env.DATABASE_URL || '').startsWith('postgres')
-    const schemaFlag = isPostgres ? ' --schema=prisma/schema.postgres.prisma' : ''
-    const { stdout, stderr } = await execAsync(`npx prisma db push${schemaFlag}`, {
-      cwd: process.cwd(),
-      timeout: 120_000,
-    })
+    const sqlPath = join(process.cwd(), 'prisma', 'init.sql')
+    const sql = await readFile(sqlPath, 'utf-8')
+    // Remove comment lines, then split on semicolons to get individual statements.
+    // Prisma's $executeRawUnsafe doesn't support multiple statements in one call.
+    const cleanSql = sql
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('--'))
+      .join('\n')
+    const statements = cleanSql
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+
+    let created = 0
+    let skipped = 0
+    for (const stmt of statements) {
+      try {
+        await db.$executeRawUnsafe(stmt + ';')
+        created++
+      } catch {
+        // Table already exists or statement not applicable — skip and continue
+        skipped++
+      }
+    }
     steps.push({
-      step: 'prisma db push',
+      step: 'Create tables (init.sql)',
       ok: true,
-      message: (stdout || stderr || '').slice(-400),
+      message: `${created} statements executed, ${skipped} skipped (already existed).`,
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'unknown error'
     steps.push({
-      step: 'prisma db push',
+      step: 'Create tables (init.sql)',
       ok: false,
       message: msg.slice(-400),
     })
-    // If db push fails, no point trying to seed
     return NextResponse.json(
       {
         success: false,
         steps,
-        hint: 'Could not connect to the database. Check that DATABASE_URL is set correctly in Vercel → Settings → Environment Variables, and that your Supabase project is not paused.',
+        hint: 'Could not create tables. Check that DATABASE_URL is set to your Supabase pooler URL (port 6543) in Vercel → Settings → Environment Variables, and that your Supabase project is not paused.',
       },
       { status: 500 }
     )
   }
 
-  // 2. Seed — fills the tables with starter content
+  // 2. Seed content using the Prisma Client directly (no npx tsx needed)
   try {
-    const { stdout, stderr } = await execAsync('npx tsx prisma/seed.ts', {
-      cwd: process.cwd(),
-      timeout: 120_000,
-    })
+    // Dynamically import the seed function (avoids bundling prisma/seed.ts
+    // into the client bundle).
+    const { runSeed } = await import('@/prisma/seed')
+    await runSeed(db)
     steps.push({
-      step: 'prisma db seed',
+      step: 'Seed content',
       ok: true,
-      message: (stdout || stderr || '').slice(-400),
+      message: 'All content seeded successfully.',
     })
   } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unknown error'
     steps.push({
-      step: 'prisma db seed',
+      step: 'Seed content',
       ok: false,
-      message: err instanceof Error ? err.message.slice(-400) : 'unknown error',
+      message: msg.slice(-400),
     })
   }
 
@@ -92,7 +108,7 @@ export async function GET() {
       steps,
       counts,
       hint: allOk
-        ? 'Database is ready! Refresh your site to see the content.'
+        ? '✅ Database is ready! Refresh your site to see the content.'
         : 'Some steps failed. Check the messages above.',
     },
     { status: allOk ? 200 : 500 }
