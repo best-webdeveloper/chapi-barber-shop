@@ -734,3 +734,35 @@ Stage Summary:
 - Download now works reliably: 7.3 MB, ~800ms, no errors.
 - All deployment files (.env, Caddyfile, package.json, upload route, setup route) still included in the ZIP.
 - Lint clean.
+
+---
+Task ID: 9
+Agent: main (orchestrator)
+Task: Fix Vercel build error: "cp: cannot create directory '.next/standalone/.next/': No such file or directory" — the build script assumes standalone output but next.config.ts doesn't enable it (by design, for Vercel). Update the source code so the build works on Vercel.
+
+Work Log:
+- **Root cause identified:** The `build` script in package.json was:
+  `next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/`
+  This assumes `output: 'standalone'` is enabled in next.config.ts (which creates `.next/standalone/`). But the next.config.ts explicitly does NOT enable standalone (with a comment explaining standalone breaks on Vercel due to NFT tracing issues with Turbopack). So on Vercel, `next build` succeeds but `.next/standalone/` doesn't exist, and the `cp` command fails with "No such file or directory", causing the build to exit with code 1.
+
+- **Fix: Made the `cp` commands conditional (package.json):**
+  Changed the build script to:
+  `next build && (if [ -d .next/standalone ]; then cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/; fi)`
+  - On Vercel (no standalone): `next build` runs, the `if [ -d .next/standalone ]` check is false, so the `cp` commands are skipped. Build succeeds. ✅
+  - In the sandbox (with standalone enabled, if ever needed): the `if` check is true, and the `cp` commands run as before. ✅
+  - The `start` script (`bun .next/standalone/server.js`) is preserved for the sandbox — it only runs when standalone output exists.
+  - Tested both paths: the conditional logic works correctly in both scenarios.
+
+- **Verification:**
+  - Tested the conditional logic in isolation: when `.next/standalone` doesn't exist → "Skip copy" (Vercel path OK); when it does exist → "Copy succeeded" (sandbox path OK).
+  - Dev server still runs (HTTP 200).
+  - `bun run lint` passes clean (0 errors).
+  - Source ZIP download now includes the fixed `package.json` with the conditional build script (verified by extracting package.json from the ZIP).
+  - All deployment files (.env, Caddyfile, package.json, all API routes, upload, setup) still included in the source ZIP — 214 files.
+
+Stage Summary:
+- Fixed the Vercel build error by making the `cp` commands conditional on `.next/standalone` existing.
+- The build script now works on BOTH Vercel (no standalone) and the sandbox (with standalone).
+- No deployment files removed; no config changed; the `start` script is preserved.
+- Source ZIP updated with the fix.
+- Lint clean, dev server stable.
