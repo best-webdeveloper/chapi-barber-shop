@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Phone, MapPin, Clock, Instagram, Music2, Scissors, Navigation } from 'lucide-react'
 import { useLanguage } from '@/hooks/use-language'
@@ -29,6 +30,65 @@ interface ContactProps {
 const GOLD_GRADIENT = 'linear-gradient(135deg, #f0c878, #d4a056, #b8843a)'
 const GOLD_GRADIENT_V = 'linear-gradient(180deg, #f0c878 0%, #d4a056 50%, #b8843a 100%)'
 
+/**
+ * Determine whether the shop is currently open, based on the opening-hours
+ * rows for today. Returns `{ isOpen, closesAt, nextOpenDay, nextOpenTime }`.
+ *
+ * Times are stored as "HH:MM" (24h) strings. We compare against the user's
+ * local clock so the indicator is always accurate for the visitor.
+ */
+function getOpenStatus(
+  openingHours: OpeningHour[],
+  now: Date
+): {
+  isOpen: boolean
+  closesAt: string | null
+  nextOpenDay: string | null
+  nextOpenTime: string | null
+} {
+  const dayNames = [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ]
+  const todayName = dayNames[now.getDay()]
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+
+  // Find today's hours
+  const todayHours = openingHours.find((h) => h.day === todayName)
+  if (todayHours && !todayHours.closed) {
+    const [oh, om] = (todayHours.open || '').split(':').map(Number)
+    const [ch, cm] = (todayHours.close || '').split(':').map(Number)
+    const openMin = oh * 60 + om
+    const closeMin = ch * 60 + cm
+    if (nowMinutes >= openMin && nowMinutes < closeMin) {
+      return { isOpen: true, closesAt: todayHours.close, nextOpenDay: null, nextOpenTime: null }
+    }
+  }
+
+  // Closed now — find the next day that's open (search up to 7 days ahead)
+  for (let i = 1; i <= 7; i++) {
+    const nextDate = new Date(now)
+    nextDate.setDate(now.getDate() + i)
+    const nextDayName = dayNames[nextDate.getDay()]
+    const nextHours = openingHours.find((h) => h.day === nextDayName)
+    if (nextHours && !nextHours.closed) {
+      return {
+        isOpen: false,
+        closesAt: null,
+        nextOpenDay: i === 1 ? 'Tomorrow' : nextDayName,
+        nextOpenTime: nextHours.open,
+      }
+    }
+  }
+
+  return { isOpen: false, closesAt: null, nextOpenDay: null, nextOpenTime: null }
+}
+
 export function Contact({
   title,
   subtitle,
@@ -49,8 +109,29 @@ export function Contact({
   logo,
 }: ContactProps) {
   const { t } = useLanguage()
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long' })
+  const [now, setNow] = useState<Date | null>(null)
+
+  // Update the clock every minute so the indicator stays accurate while the
+  // page is open. Initial state is null to avoid SSR/CSR mismatch; the first
+  // tick is deferred via setTimeout(0) so it doesn't trigger a synchronous
+  // state update inside the effect body (avoids cascading renders).
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    const firstTick = setTimeout(tick, 0)
+    const id = setInterval(tick, 60_000)
+    return () => {
+      clearTimeout(firstTick)
+      clearInterval(id)
+    }
+  }, [])
+
+  const today = now
+    ? now.toLocaleDateString('en-US', { weekday: 'long' })
+    : new Date().toLocaleDateString('en-US', { weekday: 'long' })
   const sortedHours = [...openingHours].sort((a, b) => a.order - b.order)
+
+  // Compute live open/closed status (only on client to avoid hydration issues)
+  const status = now ? getOpenStatus(openingHours, now) : null
 
   return (
     <section
@@ -376,25 +457,90 @@ export function Contact({
                   background: 'linear-gradient(160deg, #1a1208 0%, #0d0b09 100%)',
                 }}
               >
-                {/* Heading with Clock icon */}
-                <div className="flex items-center gap-3 mb-6">
-                  <div
-                    className="flex h-12 w-12 items-center justify-center rounded-2xl shadow-md"
-                    style={{ background: GOLD_GRADIENT }}
-                  >
-                    <Clock className="h-6 w-6" style={{ color: '#1a1208' }} />
-                  </div>
-                  <div>
-                    <h3
-                      className="font-display text-xl sm:text-2xl font-bold"
-                      style={{ color: '#f5e6c8' }}
+                {/* Heading with Clock icon + live Open/Closed badge */}
+                <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="flex h-12 w-12 items-center justify-center rounded-2xl shadow-md"
+                      style={{ background: GOLD_GRADIENT }}
                     >
-                      {openingHoursLabel || t.contact.openingHours}
-                    </h3>
-                    <p className="text-[11px] mt-0.5" style={{ color: '#d6d3d1' }}>
-                      {openingHoursDesc || t.contact.openingHoursDesc}
-                    </p>
+                      <Clock className="h-6 w-6" style={{ color: '#1a1208' }} />
+                    </div>
+                    <div>
+                      <h3
+                        className="font-display text-xl sm:text-2xl font-bold"
+                        style={{ color: '#f5e6c8' }}
+                      >
+                        {openingHoursLabel || t.contact.openingHours}
+                      </h3>
+                      <p className="text-[11px] mt-0.5" style={{ color: '#d6d3d1' }}>
+                        {openingHoursDesc || t.contact.openingHoursDesc}
+                      </p>
+                    </div>
                   </div>
+
+                  {/* Live Open / Closed indicator — only renders on client to
+                      avoid hydration mismatch. Updates every minute. */}
+                  {status && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.8 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-full border"
+                      style={{
+                        background: status.isOpen
+                          ? 'rgba(34, 197, 94, 0.12)'
+                          : 'rgba(239, 68, 68, 0.10)',
+                        borderColor: status.isOpen
+                          ? 'rgba(34, 197, 94, 0.45)'
+                          : 'rgba(239, 68, 68, 0.40)',
+                      }}
+                    >
+                      {/* Pulsing dot */}
+                      <span className="relative flex h-2.5 w-2.5">
+                        <motion.span
+                          className="absolute inline-flex h-full w-full rounded-full"
+                          style={{
+                            backgroundColor: status.isOpen ? '#22c55e' : '#ef4444',
+                          }}
+                          animate={{ opacity: [0.4, 0, 0.4], scale: [1, 2.2, 1] }}
+                          transition={{
+                            duration: 1.8,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                          }}
+                        />
+                        <span
+                          className="relative inline-flex h-2.5 w-2.5 rounded-full"
+                          style={{
+                            backgroundColor: status.isOpen ? '#22c55e' : '#ef4444',
+                          }}
+                        />
+                      </span>
+                      <div className="flex flex-col leading-tight">
+                        <span
+                          className="text-[10px] font-black uppercase tracking-wider"
+                          style={{
+                            color: status.isOpen ? '#4ade80' : '#f87171',
+                          }}
+                        >
+                          {status.isOpen ? 'Open Now' : 'Closed'}
+                        </span>
+                        <span
+                          className="text-[9px] font-medium"
+                          style={{ color: '#a8a29e' }}
+                        >
+                          {status.isOpen
+                            ? status.closesAt
+                              ? `Until ${status.closesAt}`
+                              : 'Today'
+                            : status.nextOpenDay && status.nextOpenTime
+                              ? `${status.nextOpenDay} ${status.nextOpenTime}`
+                              : 'Check hours'}
+                        </span>
+                      </div>
+                    </motion.div>
+                  )}
                 </div>
 
                 {/* Staggered container */}

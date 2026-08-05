@@ -143,14 +143,31 @@ export function AdminPanel({
   // Download the source ZIP — triggered by the button OR Ctrl+Shift+S.
   // Hits /api/admin/source which dynamically zips the current project source
   // (always up-to-date with the running code, including admin edits).
+  // Uses a robust two-step approach: try fetch+blob first, fall back to a
+  // direct navigated download if fetch fails (e.g. network hiccup).
   const handleDownloadSource = async () => {
+    toast.loading('Bundling source ZIP...', { id: 'src-download' })
     try {
-      toast.loading('Bundling source ZIP...', { id: 'src-download' })
-      const res = await fetch('/api/admin/source')
+      const res = await fetch('/api/admin/source', { cache: 'no-store' })
       if (!res.ok) {
-        throw new Error(res.status === 401 ? 'Unauthorized' : 'Download failed')
+        const msg = res.status === 401 ? 'Session expired — please log in again' : `Download failed (HTTP ${res.status})`
+        throw new Error(msg)
+      }
+      // Check we actually got ZIP data, not an error page
+      const contentType = res.headers.get('content-type') || ''
+      if (!contentType.includes('application/zip') && !contentType.includes('octet-stream')) {
+        // Might be a JSON error response
+        try {
+          const data = await res.json()
+          throw new Error(data.error || 'Server returned an unexpected response')
+        } catch {
+          throw new Error('Server did not return a ZIP file')
+        }
       }
       const blob = await res.blob()
+      if (blob.size === 0) {
+        throw new Error('Downloaded file is empty')
+      }
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -158,13 +175,36 @@ export function AdminPanel({
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      // Revoke after a short delay to ensure the download has started
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
       toast.success('Source ZIP downloaded', {
         id: 'src-download',
-        description: 'chapi-source.zip — current project source + deploy config',
+        description: `${(blob.size / 1024 / 1024).toFixed(1)} MB — chapi-source.zip`,
       })
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Download failed', { id: 'src-download' })
+      const errMsg = e instanceof Error ? e.message : 'Download failed'
+      // If fetch failed with a network error, fall back to a direct
+      // navigation download (the browser will send the auth cookie automatically).
+      if (errMsg.includes('Failed to fetch') || errMsg.includes('NetworkError') || errMsg.includes('network')) {
+        toast.loading('Retrying with direct download...', { id: 'src-download' })
+        // Create a hidden iframe so the browser downloads the file instead
+        // of navigating away from the page.
+        const iframe = document.createElement('iframe')
+        iframe.style.display = 'none'
+        iframe.src = '/api/admin/source'
+        document.body.appendChild(iframe)
+        // Clean up the iframe after 30 seconds (the download should have
+        // started by then).
+        setTimeout(() => {
+          if (iframe.parentNode) document.body.removeChild(iframe)
+        }, 30000)
+        toast.success('Download started', {
+          id: 'src-download',
+          description: 'chapi-source.zip — check your downloads folder',
+        })
+      } else {
+        toast.error(errMsg, { id: 'src-download' })
+      }
     }
   }
 

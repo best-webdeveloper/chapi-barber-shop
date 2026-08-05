@@ -49,6 +49,30 @@ export async function PUT(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  try {
+    const { items } = await request.json()
+    if (!Array.isArray(items)) {
+      return NextResponse.json({ error: 'items array required' }, { status: 400 })
+    }
+    // Update each item's order in parallel
+    await Promise.all(
+      items.map((entry: { id: string; order: number }) =>
+        db.galleryImage.update({
+          where: { id: entry.id },
+          data: { order: Number(entry.order) },
+        })
+      )
+    )
+    return NextResponse.json({ success: true })
+  } catch {
+    return NextResponse.json({ error: 'Reorder failed' }, { status: 500 })
+  }
+}
+
 export async function DELETE(request: Request) {
   if (!(await isAdmin())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

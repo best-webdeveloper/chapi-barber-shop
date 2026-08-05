@@ -371,20 +371,92 @@ export function BookingDialog({
                 </form>
               )}
 
-              {/* STEP 3: Success */}
+              {/* STEP 3: Success — with celebratory confetti burst */}
               {step === 'success' && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-6"
+                  className="relative text-center py-6 overflow-hidden"
                 >
+                  {/* Confetti burst — pure decorative particles that fly out
+                      from the checkmark. Uses Framer Motion for the physics. */}
+                  <div className="absolute inset-0 pointer-events-none" aria-hidden>
+                    {Array.from({ length: 18 }).map((_, i) => {
+                      // Pre-compute random-ish but stable trajectory per particle
+                      const angle = (i / 18) * Math.PI * 2 + (i % 3) * 0.3
+                      const distance = 80 + (i % 4) * 35
+                      const x = Math.cos(angle) * distance
+                      const y = Math.sin(angle) * distance
+                      const colors = ['#f0c878', '#d4a056', '#b8843a', '#fde8b8', '#e8c878']
+                      const color = colors[i % colors.length]
+                      const size = 6 + (i % 3) * 3
+                      return (
+                        <motion.span
+                          key={i}
+                          className="absolute left-1/2 top-12 rounded-sm"
+                          style={{
+                            width: size,
+                            height: size,
+                            backgroundColor: color,
+                            marginLeft: -size / 2,
+                          }}
+                          initial={{ x: 0, y: 0, opacity: 1, scale: 1, rotate: 0 }}
+                          animate={{
+                            x,
+                            y: y + 60, // gravity pull
+                            opacity: [1, 1, 0],
+                            scale: [1, 0.8, 0.4],
+                            rotate: (i % 2 === 0 ? 360 : -360) * (1 + (i % 3) * 0.2),
+                          }}
+                          transition={{
+                            duration: 1.4 + (i % 4) * 0.15,
+                            delay: 0.15 + (i % 5) * 0.02,
+                            ease: 'easeOut',
+                          }}
+                        />
+                      )
+                    })}
+                  </div>
+
+                  {/* Pulsing rings behind the checkmark */}
                   <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: 'spring', damping: 12, stiffness: 200, delay: 0.1 }}
-                    className="inline-flex h-20 w-20 rounded-full bg-bronze/15 border-2 border-bronze/40 items-center justify-center mb-5"
+                    aria-hidden
+                    className="absolute left-1/2 top-6 -translate-x-1/2 pointer-events-none"
                   >
-                    <CheckCircle2 className="h-10 w-10 text-bronze" />
+                    {[0, 1, 2].map((ring) => (
+                      <motion.div
+                        key={ring}
+                        className="absolute rounded-full border border-bronze/40"
+                        style={{ width: 80, height: 80, left: -40, top: 0 }}
+                        initial={{ scale: 0.5, opacity: 0.6 }}
+                        animate={{ scale: [0.5, 2.2], opacity: [0.6, 0] }}
+                        transition={{
+                          duration: 1.8,
+                          repeat: Infinity,
+                          delay: ring * 0.4,
+                          ease: 'easeOut',
+                        }}
+                      />
+                    ))}
+                  </motion.div>
+
+                  <motion.div
+                    initial={{ scale: 0, rotate: -30 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: 'spring', damping: 12, stiffness: 200, delay: 0.1 }}
+                    className="relative inline-flex h-20 w-20 rounded-full bg-bronze/15 border-2 border-bronze/40 items-center justify-center mb-5"
+                  >
+                    {/* Inner glow */}
+                    <motion.div
+                      aria-hidden
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        boxShadow: '0 0 30px rgba(212,160,86,0.5)',
+                      }}
+                      animate={{ opacity: [0.5, 1, 0.5] }}
+                      transition={{ duration: 2, repeat: Infinity }}
+                    />
+                    <CheckCircle2 className="relative h-10 w-10 text-bronze" />
                   </motion.div>
                   <h4 className="font-display font-bold text-xl text-stone-50 mb-2">
                     Thank you, {form.name.split(' ')[0]}!

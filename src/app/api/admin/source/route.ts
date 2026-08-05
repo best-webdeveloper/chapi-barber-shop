@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { isAdmin } from '@/lib/auth'
 import { statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { Readable } from 'node:stream'
 import { createRequire } from 'node:module'
 
 /**
@@ -18,16 +17,17 @@ function loadArchiver(): typeof import('archiver') {
 }
 
 /**
- * GET /api/admin/source — streams a ZIP of the current project source code.
+ * GET /api/admin/source — returns a ZIP of the current project source code.
  *
  * Produces a download named `chapi-source.zip` containing everything needed to
- * deploy the site again (src, public, prisma, config files, package.json, etc.)
- * but excludes bulky / non-source dirs: node_modules, .next, .git, db, uploads,
- * skills, examples, mini-services, tests, screenshots.
+ * deploy the site again (src, public, prisma, config files, package.json, .env,
+ * Caddyfile, etc.) but excludes bulky / non-source dirs: node_modules, .next,
+ * .git, db, uploads, skills, examples, mini-services, tests, screenshots.
  *
- * This replaces the old static `/public/chapi-source.zip` so the downloaded
- * archive always reflects the latest running code (including admin edits made
- * to background themes, crew, etc.).
+ * The ZIP is buffered into memory before being sent as a single response.
+ * This is more reliable than streaming for browser downloads — streaming via
+ * ReadableStream can cause "Failed to fetch" errors in the browser when the
+ * response is large. 7-8 MB is well within memory limits.
  */
 export async function GET() {
   if (!(await isAdmin())) {
@@ -36,7 +36,7 @@ export async function GET() {
 
   const cwd = process.cwd()
 
-  // Directories to skip entirely.
+  // Directories to skip entirely (only at the top level).
   const skipDirs = new Set([
     'node_modules',
     '.next',
@@ -61,13 +61,7 @@ export async function GET() {
     'chapi-source.zip',
   ])
 
-  const archive = loadArchiver()('zip', { zlib: { level: 6 } })
-
   // Collect files via a recursive walk that respects skipDirs.
-  // NOTE: skipDirs only applies to TOP-LEVEL directories (direct children of
-  // cwd). This is important because a name like "upload" exists both at the
-  // project root (the uploaded zip folder — skip) AND nested inside
-  // src/app/api/admin/upload/ (the image-upload API route — MUST include).
   const { readdirSync } = await import('node:fs')
   const files: string[] = []
   const walk = (dir: string, isTopLevel: boolean) => {
@@ -78,7 +72,9 @@ export async function GET() {
       return
     }
     for (const ent of entries) {
-      if (ent.name.startsWith('.') && ent.name !== '.env.example' && ent.name !== '.gitignore') continue
+      // Include .env (deployment config), .env.example, and .gitignore.
+      // Skip all other dotfiles (.DS_Store, .vscode, etc).
+      if (ent.name.startsWith('.') && ent.name !== '.env' && ent.name !== '.env.example' && ent.name !== '.gitignore') continue
       const full = join(dir, ent.name)
       if (ent.isDirectory()) {
         // Only skip by name at the top level; nested dirs with the same name
@@ -95,6 +91,18 @@ export async function GET() {
   }
   walk(cwd, true)
 
+  // Build the archive and buffer it entirely into memory.
+  // This avoids the "Failed to fetch" error that happens when streaming
+  // a large response through a ReadableStream in the browser.
+  const archiverModule = loadArchiver()
+  const archive = archiverModule('zip', { zlib: { level: 6 } })
+
+  // Collect all output chunks into a single Buffer.
+  const chunks: Buffer[] = []
+  archive.on('data', (chunk: Buffer) => {
+    chunks.push(chunk)
+  })
+
   // Add each file with a path relative to cwd.
   for (const f of files) {
     const rel = relative(cwd, f)
@@ -107,26 +115,25 @@ export async function GET() {
     }
   }
 
-  // Finalize the archive — returns a Node stream we pipe into the Response.
-  archive.finalize()
-
-  // Convert the archiver stream into a Web ReadableStream for Next.js.
-  const nodeStream = archive as unknown as Readable
-  const webStream = new ReadableStream({
-    start(controller) {
-      nodeStream.on('data', (chunk: Buffer) => {
-        controller.enqueue(new Uint8Array(chunk))
-      })
-      nodeStream.on('end', () => controller.close())
-      nodeStream.on('error', (err: Error) => controller.error(err))
-    },
+  // Finalize and wait for the archive to finish writing.
+  await new Promise<void>((resolve, reject) => {
+    archive.on('end', () => resolve())
+    archive.on('error', (err: Error) => reject(err))
+    archive.finalize()
   })
 
-  return new NextResponse(webStream, {
+  // Concatenate all chunks into a single Buffer.
+  const zipBuffer = Buffer.concat(chunks)
+
+  // Return as a single buffered response — much more reliable for browser
+  // downloads than streaming. The browser receives the full response with
+  // a known Content-Length, so fetch().blob() works without "Failed to fetch".
+  return new NextResponse(zipBuffer, {
     status: 200,
     headers: {
       'Content-Type': 'application/zip',
       'Content-Disposition': 'attachment; filename="chapi-source.zip"',
+      'Content-Length': String(zipBuffer.length),
       'Cache-Control': 'no-store',
     },
   })

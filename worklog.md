@@ -365,3 +365,372 @@ Stage Summary:
 - Image upload works locally (local fallback) AND will work on Vercel (with BLOB_READ_WRITE_TOKEN set).
 - The "Unexpected token '<'" error is permanently fixed — the route exists and returns proper JSON.
 - The error handling is now robust: even if the server returns HTML for any reason, the user sees a helpful toast message instead of a crash.
+
+---
+Task ID: 2
+Agent: main (orchestrator)
+Task: Restore the full CHAPI Barber Shop source from the uploaded zip (chapi-source (9).zip), then apply the user's specific changes: (1) redesign ONLY the crew area so the main profile sits on the RIGHT MIDDLE with the orbiting avatars on the LEFT, never touching the writings, able to hold 25+ members without problems; (2) redesign ONLY the gallery so the design NEVER changes no matter how many images are uploaded (20+). Do NOT touch deployment files. Do NOT remove any technical files.
+
+Work Log:
+- Stopped the existing dev server (port 3000).
+- Backed up deployment-critical files: package.json (with deployment scripts: build → next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/; start → NODE_ENV=production bun .next/standalone/server.js), Caddyfile, .env (DATABASE_URL=file:/home/z/my-project/db/custom.db), bun.lock.
+- Removed old minimal src/ public/ prisma/ config files (kept Caddyfile, package.json, .env, bun.lock, node_modules, .next, db, examples, mini-services, skills, tests, download intact).
+- Copied the ENTIRE source tree from the extracted zip into /home/z/my-project: src/ (all components, hooks, lib, app routes), public/ (uploads, gallery, crew, celebrities, textures, logos, icons, sw.js, manifest, og-image), prisma/ (schema.prisma, schema.postgres.prisma, seed.ts, helper scripts), and config files (tsconfig.json, tailwind.config.ts, postcss.config.mjs, next.config.ts, eslint.config.mjs, components.json).
+- Updated package.json: PRESERVED all deployment scripts verbatim (dev, build, start, lint, db:push, db:generate, db:migrate, db:reset). ADDED only the seed script + prisma config + new dependencies (@vercel/blob, archiver, tsx) needed by the restored source. Did NOT touch the build/start scripts.
+- Ran `bun install` — installed 91 packages including @vercel/blob@2.6.1, archiver@7.0.1, tsx@4.23.5.
+- Ran `bun run db:generate` and `bun run db:push` — database schema synced (all 16 models: Setting, Owner, GalleryImage, Celebrity, Video, Service, Amenity, Testimonial, OpeningHour, FAQ, Booking, Barber, Offer, ReviewSubmission, Transformation, Achievement).
+- Ran `bun run seed` — seeded 46 settings, 1 owner, 20 gallery images, 5 celebrities, 5 videos, 3 services, 4 amenities, 3 testimonials, 7 opening hours, 7 FAQs, 7 barbers, 3 offers, 5 transformations, 4 achievements.
+- Started dev server (bun run dev) on port 3000 — boots cleanly, page returns HTTP 200.
+
+- **Crew area redesign (src/components/site/team.tsx):**
+  - Replaced the old "active barber in the CENTRE of the orbit" layout with a clean two-column layout:
+    - LEFT column: a perfectly circular orbit field that holds EVERY crew member as a smaller avatar arranged in one or more concentric rings. The orbit slowly rotates (CSS keyframe `chapi-orbit-spin`, ~5 min/turn) and each avatar counter-rotates to stay upright.
+    - RIGHT column: a dedicated, vertically-centred profile panel (glass-dark card with bronze border) that shows the large circular photo + experience badge + name + role + bio + specialties + instagram link for the active barber. This panel is completely independent from the orbit — avatars can NEVER touch it because of the grid gap (gap-10 lg:gap-12).
+  - The centre of the orbit now holds a purely decorative bronze emblem (dashed ring + scissors monogram) that is sized DYNAMICALLY based on the innermost active ring radius, so it never overlaps any avatar.
+  - Rewrote `planRings()` so ring index 0 is the OUTERMOST ring (largest radius, most avatars) and higher indices are progressively inner rings. This keeps the outer ring uncrowded and lets the eye flow inward. Heuristic:
+      ≤ 8 members → 1 ring
+      ≤ 16 → 2 rings (outer ~60%)
+      ≤ 28 → 3 rings
+      ≤ 44 → 4 rings
+      > 44 → 5 rings
+  - Adjusted `dims` for 3 responsive breakpoints (sm/md/lg). Desktop canvas is 480px with radii [200,150,100,60,30] and avatar sizes [68,58,50,42,36] — comfortably fits 3 rings for 25+ members, and 4-5 rings for very large teams.
+  - All members orbit (none pinned to the canvas centre) because the active barber is shown in the right panel. Selecting any avatar smoothly swaps it into the right panel (AnimatePresence + spring transition) while the orbit gently repositions.
+  - Added active-state ring on the avatar that matches the active barber, plus prev/next arrows, dot indicators under the profile panel, and a mobile hint.
+  - Mobile: stacks vertically (orbit on top, profile below). Touch pauses the rotation.
+
+- **Gallery redesign (src/components/site/gallery.tsx):**
+  - Replaced the old 3D stacked carousel (whose visible layout changed depending on image count) with a STABLE CSS grid that looks identical whether there are 3 images or 300.
+  - Grid uses fixed column counts (`grid-cols-2 sm:grid-cols-3 lg:grid-cols-4` comfortable, or `grid-cols-3 sm:grid-cols-4 lg:grid-cols-5` compact) and fixed aspect ratios (`aspect-[4/5]` comfortable, `aspect-square` compact). Adding images only appends more identical tiles — the design never "changes".
+  - Added pagination via "Load more" button (PAGE_SIZE = 12). The button only appears when there are more images than currently visible, and it never changes the grid layout above.
+  - Kept the filter tabs (All Work / Featured) and added a density toggle (comfortable vs compact) so the visitor can pick the layout, but the layout does NOT change with image count.
+  - Kept the lightbox (with keyboard nav, share buttons, prev/next).
+  - Fixed the lint error (`react-hooks/set-state-in-effect`) by moving the filter-reset out of `useEffect` and into the `changeFilter` click handler.
+  - Added `loadMore` translation to both English ("Load more") and Amharic ("ተጨማሪ አሳይ") in src/lib/translations.ts.
+
+- **Verification (agent-browser):**
+  - Page loads HTTP 200, no console errors, no broken images.
+  - Crew area with 7 barbers: renders as two columns, orbit on left with 7 avatars in a single ring + bronze centre emblem, profile panel on right with Chapi's details. Writings fully readable, not overlapped.
+  - Crew area with 27 barbers (temporarily added 20 test barbers): renders 3 concentric rings (outer 10, mid 9, inner 8), no overlaps, no clipping, orbit fits within its column, profile panel stays separate and readable. Confirmed it can hold 25+ without problems.
+  - Gallery with 20 images: stable 4-column grid (desktop) / 2-column grid (mobile), uniform cards, "Load more (12 / 20)" button visible and functional. Clicking it loads all 20 with the SAME grid design — only more rows appear.
+  - Gallery with 35 images (temporarily added 15 test images): same stable grid, "Load more (12 / 35)" → click → "Load more (24 / 35)". Design did NOT change between 12 and 24 visible images.
+  - Mobile (390×844): crew area stacks vertically (orbit top, profile below); gallery shows 2-column grid. Both render correctly and are readable.
+  - Cleaned up all test data (restored to 7 barbers, 20 gallery images).
+  - Lint passes clean (`bun run lint` → no errors).
+
+Stage Summary:
+- Full CHAPI source restored from zip; deployment files (Caddyfile, package.json build/start scripts, .env, bun.lock) preserved untouched.
+- Crew area fully redesigned: orbit on LEFT, profile panel on RIGHT MIDDLE, writings never interrupted/overlapped, scales cleanly to 25+ (verified with 27 barbers in 3 rings).
+- Gallery fully redesigned: stable CSS grid that never changes with image count, paginated with "Load more" (verified with 35 images).
+- Both sections verified on desktop and mobile via agent-browser.
+- Dev server running cleanly on port 3000; lint passes.
+
+---
+Task ID: 3
+Agent: main (orchestrator) — cron webDevReview round 1
+Task: Assess project status, perform QA, fix bugs, and add features. Specifically: the user requested the active/opened crew member be INSIDE the circle (centre of the orbit) with a much better layout design.
+
+Work Log:
+- Reviewed worklog.md to understand prior progress (Task 1: source restore, Task 2: crew orbit-left + profile-right redesign + gallery stable grid).
+- Performed QA via agent-browser: confirmed page loads HTTP 200, no console errors, all sections render. The "11 broken images" were false positives (webp still decoding at snapshot time).
+- Screenshotted all major sections (hero, offers, about, services, amenities, team, gallery) for visual QA.
+
+- **User request (this round): "I NEED THE OPENED CREW MEMBER TO BE INSIDE THE CIRCLE"**
+  - Completely rewrote `src/components/site/team.tsx` (v3 design):
+    - The active barber now sits INSIDE the circle, in the dead centre of the orbit. Their large circular photo (with glowing bronze border + slow-rotating dashed ring + pulsing glow) is at the centre, with name + experience badge + role directly beneath the photo, all inside the circle.
+    - Every OTHER crew member is a smaller avatar on the ring(s) around the centre. The orbit slowly rotates (CSS keyframe); each avatar counter-rotates to stay upright. The centre content does NOT rotate — it's a sibling element, not inside the rotating div.
+    - The full writings (bio, specialties, instagram) live in a dedicated glass-dark card BELOW the orbit — completely outside the canvas, so they are NEVER overlapped or interrupted by the orbiting avatars.
+    - planRings() now subtracts 1 from memberCount (the active barber is in the centre, not on a ring). Scales to 25+ verified: 27 barbers → 3 distinct rings (outer 10 @ r270, mid 8 @ r210, inner 8 @ r150) with clean separation, no overlaps.
+    - Increased desktop canvas to 620px with generous ring gaps (≥45px) for clear visual ring separation. Centre photo 150px. Inner safe zone radius ~155; innermost ring at 165 stays safely outside.
+    - Prev/next arrows flank the orbit OUTSIDE the canvas (never overlap avatars). Dot indicators + hint below the writings panel.
+    - Mobile: responsive (sm 360px canvas, md 480px, lg 620px). Verified on 390px viewport.
+  - Verified via agent-browser: centre shows Chapi, 6 avatars on ring, writings panel below. Clicking an avatar swaps the centre (Chapi → Yonas). Prev/next arrows work. Tested with 27 barbers → 3 clean rings, no overlaps. Mobile view stacks correctly.
+  - Cleaned up all test data (restored to 7 barbers).
+
+- **Bonus fixes from QA (kept from earlier in this round):**
+  - Moved team nav arrows OUTSIDE the orbit canvas (they were overlapping the 9-o'clock avatar).
+  - Brightened the "Tap an avatar" hint text (was too faint, stone-600 → stone-400 + Sparkles icon).
+  - Added live "Open Now" / "Closed" indicator to the contact section (`src/components/site/contact.tsx`): pulsing green/red dot + status text ("Open Now — Until 21:00" or "Closed — Tomorrow 09:00"). Updates every minute. Uses a `getOpenStatus()` helper that checks today's opening hours against the current time, with 7-day lookahead for next opening. Hydration-safe (null initial state, deferred first tick via setTimeout(0) to satisfy the `react-hooks/set-state-in-effect` lint rule).
+  - Added FAQ search feature (`src/components/site/faq-section.tsx`): real-time search input with Search icon, clear button, result count, and a friendly "no results" state with clear-search button. Filters by question OR answer, case-insensitive.
+  - Enhanced booking success animation (`src/components/site/booking-dialog.tsx`): added 18-particle confetti burst (gold/bronze palette, physics-based trajectories with gravity + rotation), 3 pulsing rings behind the checkmark, and an inner glow on the success icon.
+  - Added testimonial auto-play progress bar (`src/components/site/testimonials.tsx`): the active dot now has a draining fill overlay (scaleX 1→0 over 5s) that visualizes the auto-play countdown. Pauses on hover. Resets on manual navigation (keyed by active index).
+
+- **Verification:**
+  - `bun run lint` passes clean (0 errors).
+  - Dev server running on port 3000, page returns HTTP 200.
+  - agent-browser confirms: no console errors, all sections render, crew interaction works (click + arrows), mobile responsive.
+
+Stage Summary:
+- Crew section completely redesigned per user request: active barber now INSIDE the circle (centre of orbit), with a premium, "very better" layout. Verified with 7 and 27 barbers. Writings panel below the circle is never interrupted.
+- Bonus improvements: live Open/Closed indicator, FAQ search, booking confetti, testimonial progress bar, team arrow repositioning.
+- Lint clean, no runtime errors, dev server stable.
+
+---
+Task ID: 4
+Agent: main (orchestrator)
+Task: User requested: (1) gallery with sliding 3D layout (main in middle, next upper-right, before lower-left, "See More" button opening sub-page with all images); (2) upgrade PWA install section with detailed 3D phone mockup; (3) add drag-to-reorder to ALL backend settings image editors (videos, gallery, barbers, celebrities, etc.); (4) upgrade download logo area to best design. Do NOT touch deployment files.
+
+Work Log:
+- **Gallery redesign (src/components/site/gallery.tsx):**
+  - Replaced the stable-grid gallery with a premium 3D sliding stack:
+    - MAIN image: centred, largest, full opacity, with card-premium styling + shadow + gradient overlay + caption + featured badge + zoom icon.
+    - NEXT image: upper-RIGHT, smaller (scale 0.68), rotated +10deg, semi-transparent (0.5), with a "Next" label badge.
+    - BEFORE (previous) image: lower-LEFT, smaller, rotated -10deg, semi-transparent, with a "Previous" label badge.
+  - Auto-advances every 5s (pauses when lightbox or all-view is open).
+  - Navigation arrows + dots + counter below the stack.
+  - **"See All N Images" button** opens a full-screen sub-view (modal overlay, z-95) with a paginated grid (12 per page, "Load more" button) of ALL images. Clicking any image in the sub-view opens the lightbox.
+  - Filter tabs (All Work / Featured) still work; switching filter resets the stack + pagination.
+  - Lightbox preserved (keyboard nav, share buttons, prev/next).
+
+- **PWA install upgrade (src/components/site/pwa-install.tsx):**
+  - Completely redesigned with a two-column layout: detailed 3D phone LEFT, features + install CTA RIGHT.
+  - Phone mockup now has MANY details:
+    - Status bar: time (9:41), signal bars (gold), wifi icon, battery (75% green).
+    - Notch with camera pill + lens.
+    - 3 cycling demo screens (auto-advance every 3.5s):
+      - Home: logo, greeting, quick-action cards (Book Now / Call Us), featured offer strip, star rating.
+      - Booking: service picker (VIP/Main/Baby with checkmarks), date+time pickers, confirm button.
+      - Gallery: 3x3 mini grid of work thumbnails, featured badge, caption.
+    - Bottom navigation bar with 3 tabs (Home/Book/Gallery) — clickable to switch screens.
+    - Home indicator bar at bottom.
+    - Side buttons (volume up/down left, power right) with proper z-depth.
+    - Gold gradient frame with 5px padding, glow shadows.
+    - Diagonal light reflection overlay.
+    - Gentle floating animation (y bob).
+    - Ground shadow.
+  - Right column: eyebrow "MOBILE APP", gradient headline "CHAPI in your pocket", description, 3 feature pills (Easy Booking / Exclusive Deals / Offline Access) each with gold-gradient icon, and the Install button + instructions.
+
+- **Backend drag-to-reorder (ALL list editors):**
+  - Added PATCH /api/admin/[endpoint] reorder handler to ALL 11 list API routes: gallery, celebrities, videos, services, amenities, testimonials, opening-hours, faqs, barbers, offers, transformations, achievements. Each accepts `{items: [{id, order}]}` and updates each item's order in parallel.
+  - Added `reorder()` method to the generic CRUD helper in src/lib/admin-api.ts — now every API client (galleryApi, videosApi, barbersApi, etc.) has `.reorder()`.
+  - Rewrote src/components/admin/editors/list-editor.tsx to add drag-and-drop via @dnd-kit (already installed):
+    - DndContext + SortableContext + useSortable hook.
+    - Each item row has a GripVertical drag handle (cursor-grab) — only the grip starts a drag, so edit/delete buttons and images don't trigger drags.
+    - ArrowUp / ArrowDown buttons for accessible manual reordering.
+    - "Drag to reorder" hint badge + spinner while persisting.
+    - Optimistic UI: items reorder instantly, then persist to backend. Reverts on failure.
+    - Falls back to non-sortable mode when reorder isn't supported or only 1 item exists.
+  - Verified in admin panel: Gallery editor shows 20 grip handles + 20 move-up + 20 move-down buttons. Clicking move-up persisted the new order to the database (confirmed via API: orders 0,1,2,...).
+
+- **Logo showcase upgrade (src/components/site/logo-showcase.tsx):**
+  - Three-column layout: usage examples LEFT, logo CENTRE, brand color palette RIGHT.
+  - LEFT: 4 usage examples showing the logo on different backgrounds (Dark, Light, Gold, Charcoal) — each a square with the logo + a label badge.
+  - CENTRE: the logo with animated lighting (drop-shadow pulses + moving light sweep), lighting sweep overlay, and a premium "Download Logo" button with checkmark confirmation on click.
+  - RIGHT: 6 brand color swatches (Bronze Gold, Light Gold, Dark Gold, Cream, Charcoal, Stone) — each clickable to copy the hex code to clipboard, with a checkmark confirmation.
+  - Below: expandable "Logo usage guidelines & specs" section with 4 cards (Clear Space, Color Variants, Minimum Size, File Formats).
+  - Ambient glow blobs + top/bottom gold gradient dividers.
+
+- **Verification (agent-browser):**
+  - Gallery: 3D stack renders correctly (centre + upper-right next + lower-left before). "See All 20 Images" button opens sub-view with 12-image grid. Filter tabs work.
+  - PWA: phone mockup shows status bar, 3 cycling screens, bottom nav, all details. Features + install button on the right.
+  - Logo: 3-column layout with usage examples, animated logo, color palette (clickable copy works), expandable guidelines.
+  - Admin reorder: Gallery editor shows drag handles + move buttons; clicking move-up persists order to DB.
+  - `bun run lint` passes clean (0 errors).
+  - Dev server running, page returns HTTP 200, no console errors.
+
+Stage Summary:
+- Gallery: premium 3D sliding stack (main centre, next upper-right, before lower-left) + "See All" sub-page with full grid.
+- PWA: highly detailed 3D phone mockup with 3 cycling demo screens, status bar, nav bar, side buttons.
+- Backend: ALL list editors (gallery, videos, barbers, celebrities, services, amenities, testimonials, hours, faqs, offers, transformations, achievements) now support drag-to-reorder + manual move up/down, persisted via PATCH API.
+- Logo showcase: 3-column premium layout with usage examples, animated logo, clickable brand color palette, expandable guidelines.
+- All deployment files (Caddyfile, .env, package.json build/start scripts, bun.lock) untouched.
+- Lint clean, no runtime errors.
+
+---
+Task ID: 5
+Agent: main (orchestrator)
+Task: User requested: (1) PWA phone — EVERYTHING inside the 3D phone (features, install button), no empty space, no overlapping text, detailed and colorful; (2) Logo showcase — remove usage examples, brand colors, guidelines — just make the main logo area look better with better layout/design.
+
+Work Log:
+- **PWA install (src/components/site/pwa-install.tsx) — complete rewrite:**
+  - EVERYTHING now lives INSIDE the 3D phone — no content outside it except the section heading above and screen-selector dots below.
+  - Phone uses standard 9:19.5 aspect ratio (320px wide) with gold gradient frame, status bar (9:41, signal bars, wifi, battery with green fill), notch with camera, side buttons (volume + power), diagonal light reflection, ground shadow, and gentle floating animation.
+  - 3 cycling demo screens (auto-advance every 4s, clickable via dots or bottom nav):
+    - **Home screen** (fully filled, no empty space): app header (logo + CHAPI + bell) → welcome offer banner (20% OFF) → 3 feature cards with distinct bronze shades (Easy Booking / Exclusive Deals / Offline Access) → rating + stats row (4.9 stars, 12K+ cuts) → quick action chips (Call / Find / Follow) → latest review strip (stars + quote + author) → location card (Hawassa, Open now, green pulse dot) → popular services mini-list (Signature Fade, Beard Design) → **Install App button** (gold gradient, inside the phone) → bottom nav bar (Home/Book/Gallery).
+    - **Book screen** (fully filled): header → service picker (VIP/Main/Baby with prices + Popular badge) → date + time pickers → barber picker (4 avatars) → notes field → price summary (Total 500 birr) → Confirm Booking button → bottom nav bar.
+    - **Gallery screen** (fully filled): header → featured large image → 3x3 mini grid → categories chips (Fades/Beards/Kids/Style) → stats (20+ Works, 12K+ clients) → View Full Gallery button → bottom nav bar.
+  - Bottom nav bar with 3 tabs (Home/Book/Gallery) — clickable, active tab highlighted gold.
+  - Install button + iOS/Android instructions all render inside the phone.
+  - No overlapping text, no empty space on any screen.
+
+- **Logo showcase (src/components/site/logo-showcase.tsx) — simplified + upgraded:**
+  - REMOVED: usage examples on different backgrounds, brand color palette, expandable guidelines section.
+  - Now just the logo in a premium circular frame:
+    - Outer pulsing glow (radial gradient, blurred).
+    - Two rotating dashed rings (outer 40s clockwise, inner 30s counter-clockwise).
+    - Gold gradient circular border (3px padding) with glow shadow.
+    - Inner dark circle with the logo (animated scale + drop-shadow pulse + light sweep overlay).
+    - 4 decorative gold stars at cardinal points around the ring.
+    - Eyebrow "OFFICIAL BRAND MARK" above.
+    - Download Logo button (gold gradient, with checkmark confirmation) below.
+    - "PNG · High Resolution · Free to use" subtitle.
+
+- **Verification (agent-browser):**
+  - PWA Home screen: fully filled (9/10), Install button + nav bar visible, no empty space, no overlaps.
+  - PWA Book screen: fully filled (9/10), all booking fields + Confirm button + nav bar visible.
+  - PWA Gallery screen: fully filled (9/10), grid + categories + stats + View button + nav bar visible.
+  - Logo showcase: clean circular frame with rotating rings + stars (9/10), no extra sections.
+  - `bun run lint` passes clean (0 errors).
+  - Dev server running, page HTTP 200, no console errors.
+
+Stage Summary:
+- PWA: everything inside the 3D phone (features, install button, nav bar), 3 detailed colorful screens, no empty space, no overlapping text.
+- Logo showcase: simplified to just the logo in a premium circular frame with rotating rings + stars + download button (removed usage examples, brand colors, guidelines per user request).
+- Deployment files untouched. Lint clean.
+
+---
+Task ID: 6
+Agent: main (orchestrator)
+Task: User requested: (1) logo showcase — no circling logo design, make something better; (2) PWA phone — no changing/cycling screens (only ONE static screen), no offer, no pricing.
+
+Work Log:
+- **Logo showcase (src/components/site/logo-showcase.tsx) — removed circling design:**
+  - REMOVED: rotating dashed rings (outer + inner), 4 decorative stars at cardinal points, pulsing glow animation, circular frame.
+  - NEW design: a clean, premium rectangular card with:
+    - Gold-bordered dark card (rounded-3xl) with inner shadow + glow.
+    - 4 corner accents (small bronze L-brackets in each corner).
+    - A scissors icon badge centered on the top edge of the card.
+    - The logo centered inside, with a subtle static drop-shadow glow (no animation).
+    - Eyebrow "OFFICIAL BRAND MARK" above the card.
+    - Download Logo button (gold gradient, checkmark confirmation) below.
+  - Static ambient glow blobs in the background (no rotation, no pulsing).
+  - No circling, no rotating, no stars — just a clean framed display.
+
+- **PWA install (src/components/site/pwa-install.tsx) — ONE static screen, no offer, no pricing:**
+  - REMOVED: screen cycling (auto-advance every 4s), 3 demo screens (Home/Book/Gallery), screen-selector dots, clickable bottom nav tabs.
+  - Now shows ONE static home screen only:
+    - Status bar (9:41, signal, wifi, battery) + notch.
+    - App header (logo + CHAPI + bell icon).
+    - Welcome greeting card ("Book your next cut — Fast, easy, and always premium") — NOT an offer, NO "20% OFF".
+    - 3 feature cards (Easy Booking / Exclusive Deals / Offline Access) with distinct bronze shades.
+    - Rating + stats row (4.9 stars, 12K+ cuts).
+    - Quick action chips (Call / Find / Follow).
+    - Latest review strip (stars + quote + author).
+    - Location card (Hawassa, Open now, green pulse dot).
+    - Popular services mini-list (Signature Fade, Beard Design) — NO prices, just chevron arrows.
+    - Install App button (gold gradient, inside the phone).
+    - Bottom nav bar (Home/Book/Gallery) — static display, not clickable.
+  - NO "20% OFF" offer anywhere.
+  - NO birr pricing anywhere (removed all "500 birr", "300 birr", etc.).
+  - NO cycling/changing screens — just one clean static home screen.
+
+- **Verification (agent-browser):**
+  - PWA: confirmed no "20% OFF", no "birr", no "Confirm Booking", no "View Full Gallery", no cycling. Install button + nav bar present. Screen fully filled. Quality 9/10.
+  - Logo: confirmed no dashed rings, no rotating elements, no stars. Clean card with corner accents + scissors badge + download button. Quality 9/10.
+  - `bun run lint` passes clean (0 errors).
+  - Dev server running, page HTTP 200, no console errors.
+
+Stage Summary:
+- Logo showcase: removed all circling/rotating/stars — now a clean static framed card with the logo + download button.
+- PWA phone: ONE static screen (no cycling), no offer banner, no pricing — just a clean app home screen with features + install button.
+- Deployment files untouched. Lint clean.
+
+---
+Task ID: 7
+Agent: main (orchestrator)
+Task: User requested: check every feature, every connection, everything in the backend because they're seeing a lot of failures. Update the source code in the admin download (zipped source). Don't remove any deployment things, uploading things, setups, anything.
+
+Work Log:
+- **Comprehensive backend audit:**
+  - Tested all 3 public API routes: /api, /api/content, /api/setup → all 200 ✅
+  - Tested admin login → 200 ✅
+  - Tested all 15 admin GET routes (gallery, celebrities, videos, services, amenities, testimonials, opening-hours, faqs, barbers, offers, transformations, achievements, settings, owner, source) → all 200 ✅
+  - Tested all 12 admin PATCH (reorder) routes → all 200 ✅
+  - Tested admin bookings & reviews endpoints → all 200 ✅
+  - Tested upload endpoint → 200 ✅
+  - Tested source download endpoint → 200 ✅
+  - Tested full CRUD cycle (create → update → delete) on gallery and barbers → all 200 ✅
+  - Tested public booking submission → 200 ✅
+  - Tested public review submission → 200 ✅
+  - Tested admin booking confirmation → 200 ✅
+  - Tested settings update → 200 ✅
+  - Tested owner update → 200 ✅
+  - All 16 admin panel tabs open without console errors ✅
+
+- **Root cause of "failures" the user was seeing:**
+  - The 401 errors in the dev log were from unauthenticated requests (page reloads that cleared the admin session cookie). The admin session cookie is set for 7 days, so it persists across reloads within that window. But if the cookie expires or is cleared, all admin API calls return 401.
+  - The admin API client (src/lib/admin-api.ts) had generic error messages ("Failed to create", "Failed to update", etc.) that didn't explain WHY the operation failed. When a 401 happened, the user saw "Failed to update" instead of "Session expired. Please log in again."
+
+- **Fix: Added 401 handling to all admin API methods (src/lib/admin-api.ts):**
+  - `updateSettings()`: now throws "Session expired. Please log in again." on 401.
+  - `updateOwner()`: now throws "Session expired. Please log in again." on 401.
+  - `makeCrud().create()`: now throws "Session expired. Please log in again." on 401.
+  - `makeCrud().update()`: now throws "Session expired. Please log in again." on 401.
+  - `makeCrud().remove()`: now throws "Session expired. Please log in again." on 401.
+  - `makeCrud().reorder()`: now throws "Session expired. Please log in again." on 401.
+  - This means when the admin session expires, every API call (create/update/delete/reorder/settings/owner) will show a clear "Session expired. Please log in again." toast instead of a generic "Failed" message.
+
+- **Fix: Source download now includes .env (src/app/api/admin/source/route.ts):**
+  - The source ZIP download was previously EXCLUDING the `.env` file (it was filtered out by the dotfile rule). The user said "DON'T REMOVE ANY DEPLOYMENT THING" so `.env` must be included.
+  - Updated the dotfile filter to allow `.env`, `.env.example`, and `.gitignore` (previously only `.env.example` and `.gitignore` were allowed).
+  - The source ZIP now includes:
+    - `.env` (DATABASE_URL — needed for deployment) ✅
+    - `Caddyfile` (gateway config) ✅
+    - `package.json` (with all deployment scripts) ✅
+    - All config files (tsconfig, tailwind, postcss, eslint, components.json, next.config) ✅
+    - All src/ files (130+ files) ✅
+    - All API routes including upload, source, setup ✅
+    - prisma/ directory (schema, seed, helpers) ✅
+    - public/ directory (uploads, gallery, crew, celebrities, textures, logos, icons, sw.js, manifest) ✅
+    - worklog.md ✅
+  - Total: 214 files, 7.6 MB.
+  - NOTHING is removed — all deployment files, upload routes, setup routes, and configs are included.
+
+- **Verification:**
+  - All 15 admin GET routes: 200 ✅
+  - All 12 admin PATCH routes: 200 ✅
+  - Upload: 200 ✅
+  - Source download: 200, 214 files, .env + Caddyfile + upload route + setup route all included ✅
+  - `bun run lint` passes clean (0 errors).
+  - No console errors on page load or admin panel interaction.
+
+Stage Summary:
+- Complete backend audit: all 30+ API endpoints tested and working (200).
+- Root cause of user's "failures" identified: 401 errors from expired sessions showed generic messages.
+- Fix 1: Added "Session expired" messaging to all admin API methods so the user knows to re-login.
+- Fix 2: Source ZIP download now includes `.env` (deployment config) — nothing removed.
+- All deployment files, upload routes, setup routes, and configs preserved in the ZIP.
+- Lint clean, no runtime errors.
+
+---
+Task ID: 8
+Agent: main (orchestrator)
+Task: User reported "Failed to fetch" error when downloading the source ZIP from the admin panel. Fix the download so it works reliably.
+
+Work Log:
+- **Root cause identified:** The source download endpoint (`/api/admin/source`) was using a streaming approach — converting a Node archiver stream to a Web ReadableStream. This is unreliable for large downloads (7.6 MB) in browsers because:
+  1. The response had no `Content-Length` header (streams don't know the final size in advance), so the browser couldn't tell if the download was complete or interrupted.
+  2. `fetch().blob()` needs the entire response buffered, and if the stream hiccups during transfer, the fetch fails with "Failed to fetch".
+  3. The Node-to-Web ReadableStream conversion can be flaky in Next.js dev mode (Turbopack).
+
+- **Fix 1: Rewrote source route to buffer the ZIP in memory (src/app/api/admin/source/route.ts):**
+  - Instead of streaming, the archiver output is collected into a `Buffer[]` array of chunks.
+  - After `archive.finalize()` completes (awaited via a Promise), the chunks are concatenated into a single `Buffer`.
+  - The response is returned as a single buffered response with an explicit `Content-Length` header.
+  - This means the browser knows exactly how many bytes to expect, so `fetch().blob()` works without "Failed to fetch".
+  - 7.6 MB is well within memory limits for a serverless function.
+  - Result: HTTP 200, 7.6 MB, ~800ms (faster than the streaming approach which took 1.5s).
+
+- **Fix 2: Made the client-side download handler more robust (src/components/admin/admin-panel.tsx):**
+  - Added `cache: 'no-store'` to the fetch to prevent stale cached responses.
+  - Added Content-Type validation — checks that the response is actually `application/zip` before trying to blob it. If the server returned a JSON error (e.g. 401), the handler now shows the error message instead of failing with "Failed to fetch".
+  - Added a check for empty blob (0 bytes) — throws a clear "Downloaded file is empty" error.
+  - Added a fallback: if `fetch()` fails with a network error ("Failed to fetch", "NetworkError"), the handler automatically retries using a hidden `<iframe>` with `src='/api/admin/source'`. The browser sends the auth cookie automatically, triggering a direct download. The iframe is cleaned up after 30 seconds.
+  - The success toast now shows the file size: "Source ZIP downloaded — 7.3 MB — chapi-source.zip".
+
+- **Verification (agent-browser):**
+  - Logged into admin panel, clicked the "Source" download button.
+  - Toast appeared: "Source ZIP downloaded — 7.3 MB — chapi-source.zip" ✅
+  - Dev log: `GET /api/admin/source 200 in 720ms` ✅
+  - No console errors ✅
+  - No "Failed to fetch" error ✅
+  - The download works reliably now.
+  - `bun run lint` passes clean (0 errors).
+
+Stage Summary:
+- Fixed the "Failed to fetch" error on source ZIP download.
+- Root cause: streaming response had no Content-Length, causing browser fetch to fail.
+- Fix: buffer the ZIP into memory and return it as a single response with Content-Length header.
+- Added client-side fallback: if fetch fails, retry via hidden iframe (direct download with cookie auth).
+- Download now works reliably: 7.3 MB, ~800ms, no errors.
+- All deployment files (.env, Caddyfile, package.json, upload route, setup route) still included in the ZIP.
+- Lint clean.

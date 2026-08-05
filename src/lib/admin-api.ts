@@ -26,7 +26,10 @@ export async function updateSettings(settings: Record<string, string>): Promise<
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ settings }),
   })
-  if (!res.ok) throw new Error('Failed to update settings')
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Session expired. Please log in again.')
+    throw new Error('Failed to update settings')
+  }
 }
 
 export async function updateOwner(data: Partial<Owner>): Promise<Owner> {
@@ -35,13 +38,16 @@ export async function updateOwner(data: Partial<Owner>): Promise<Owner> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
-  if (!res.ok) throw new Error('Failed to update owner')
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Session expired. Please log in again.')
+    throw new Error('Failed to update owner')
+  }
   const data2 = await res.json()
   return data2.owner
 }
 
 // Generic list item CRUD helper
-function makeCrud<T extends { id: string }>(endpoint: string) {
+function makeCrud<T extends { id: string; order: number }>(endpoint: string) {
   return {
     async create(data: Partial<T>): Promise<T> {
       const res = await fetch(`/api/admin/${endpoint}`, {
@@ -49,7 +55,10 @@ function makeCrud<T extends { id: string }>(endpoint: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      if (!res.ok) throw new Error(`Failed to create`)
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('Session expired. Please log in again.')
+        throw new Error(`Failed to create`)
+      }
       const json = await res.json()
       return json.item
     },
@@ -59,7 +68,10 @@ function makeCrud<T extends { id: string }>(endpoint: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...data }),
       })
-      if (!res.ok) throw new Error(`Failed to update`)
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('Session expired. Please log in again.')
+        throw new Error(`Failed to update`)
+      }
       const json = await res.json()
       return json.item
     },
@@ -69,7 +81,25 @@ function makeCrud<T extends { id: string }>(endpoint: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id }),
       })
-      if (!res.ok) throw new Error(`Failed to delete`)
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('Session expired. Please log in again.')
+        throw new Error(`Failed to delete`)
+      }
+    },
+    /**
+     * Reorder items by sending an array of {id, order} pairs. The backend
+     * PATCH handler updates each item's order field in parallel.
+     */
+    async reorder(items: { id: string; order: number }[]): Promise<void> {
+      const res = await fetch(`/api/admin/${endpoint}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      })
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('Session expired. Please log in again.')
+        throw new Error(`Failed to reorder`)
+      }
     },
   }
 }

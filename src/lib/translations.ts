@@ -86,6 +86,7 @@ export const translations = {
     gallery: {
       allWork: 'All Work',
       featured: 'Featured',
+      loadMore: 'Load more',
     },
     // Process
     process: {
@@ -262,6 +263,7 @@ export const translations = {
     gallery: {
       allWork: 'ሁሉም ስራ',
       featured: 'ተመራጭ',
+      loadMore: 'ተጨማሪ አሳይ',
     },
     process: {
       step1Title: 'ያግኙን',

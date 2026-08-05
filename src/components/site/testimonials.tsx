@@ -334,7 +334,9 @@ export function Testimonials({ testimonials, title, subtitle, onLeaveReview }: T
             <ChevronRight className="h-5 w-5" style={{ color: '#f0c878' }} />
           </button>
 
-          {/* Dots indicator (gold gradient active) */}
+          {/* Dots indicator (gold gradient active) + auto-play progress bar.
+              The active dot has an animated fill that drains over the 5s
+              auto-play interval, resetting on manual navigation or pause. */}
           <div className="flex justify-center gap-2.5 mt-6">
             {testimonials.map((_, i) => (
               <button
@@ -342,14 +344,13 @@ export function Testimonials({ testimonials, title, subtitle, onLeaveReview }: T
                 type="button"
                 onClick={() => setActive(i)}
                 aria-label={`Go to testimonial ${i + 1}`}
-                className="rounded-full transition-all"
+                className="relative rounded-full transition-all overflow-hidden"
                 style={
                   i === active
                     ? {
                         width: '2.75rem',
                         height: '0.625rem',
-                        background: 'linear-gradient(to right, #f0c878, #d4a056)',
-                        boxShadow: '0 0 12px rgba(212,160,86,0.55)',
+                        background: 'rgba(168,162,158,0.3)',
                       }
                     : {
                         width: '0.625rem',
@@ -357,7 +358,38 @@ export function Testimonials({ testimonials, title, subtitle, onLeaveReview }: T
                         background: 'rgba(168,162,158,0.4)',
                       }
                 }
-              />
+              >
+                {/* Active dot fill — gold gradient, with progress drain */}
+                {i === active && (
+                  <>
+                    <span
+                      className="absolute inset-0 rounded-full"
+                      style={{
+                        background: 'linear-gradient(to right, #f0c878, #d4a056)',
+                        boxShadow: '0 0 12px rgba(212,160,86,0.55)',
+                      }}
+                    />
+                    {/* Progress drain overlay — shrinks from right to left
+                        over the 5s auto-play interval. Pauses when hovered. */}
+                    {!paused && (
+                      <motion.span
+                        key={`progress-${active}`}
+                        className="absolute inset-0 rounded-full"
+                        style={{
+                          background: 'rgba(168,162,158,0.3)',
+                          transformOrigin: 'right center',
+                        }}
+                        initial={{ scaleX: 1 }}
+                        animate={{ scaleX: 0 }}
+                        transition={{
+                          duration: 5,
+                          ease: 'linear',
+                        }}
+                      />
+                    )}
+                  </>
+                )}
+              </button>
             ))}
           </div>
         </div>
