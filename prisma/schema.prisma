@@ -5,8 +5,32 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// DATABASE: PostgreSQL (Neon) — required for Vercel serverless deployment.
+// ─────────────────────────────────────────────────────────────────────────────
+// SQLite cannot run on Vercel because serverless functions have no persistent
+// filesystem (the `file:` protocol error you saw). Neon is a serverless
+// Postgres that works perfectly with Vercel.
+//
+// CONNECTION NOTES:
+//   - `url` reads DATABASE_URL from the environment.
+//   - Use the NEON **POOLED** connection string (hostname contains `-pooler`):
+//       postgresql://<user>:<password>@ep-<id>-pooler.<region>.aws.neon.tech/<db>?sslmode=require
+//     The pooled connection is what the app uses at runtime AND what
+//     `prisma db push` uses to create tables. It is reachable from Vercel.
+//   - You only need ONE env var: DATABASE_URL (the Neon pooled URL).
+//   - src/lib/db.ts automatically appends `pgbouncer=true` when it detects a
+//     Neon/Supabase pooler to avoid "prepared statement already exists" errors.
+//   - Neon requires SSL; the Neon dashboard already includes `?sslmode=require`
+//     in the connection string. db.ts enforces it as a safety net.
+//
+// LOCAL DEV: paste your Neon pooled URL into .env (see .env.example).
+// PRODUCTION: set DATABASE_URL in Vercel → Project → Settings →
+//             Environment Variables to the same Neon pooled URL.
+// ─────────────────────────────────────────────────────────────────────────────
+
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

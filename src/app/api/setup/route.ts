@@ -61,7 +61,7 @@ export async function GET() {
       {
         success: false,
         steps,
-        hint: 'Could not create tables. Check that DATABASE_URL is set to your Supabase pooler URL (port 6543) in Vercel → Settings → Environment Variables, and that your Supabase project is not paused.',
+        hint: 'Could not create tables. Check that DATABASE_URL is set to your Neon POOLED connection string (hostname contains "-pooler.neon.tech") in Vercel → Settings → Environment Variables, and that your Neon project is not suspended.',
       },
       { status: 500 }
     )
